@@ -20,7 +20,8 @@ const parse = (str) =>
 const num = (id) => parse($(id).value)
 const optional = (id) => ($(id).value.trim() ? num(id) : null)
 const cfg = {
-  rider: 74,
+  rider: 70,
+  weightReviewed: false,
   bike: 7.2,
   kit: 1.5,
   width: 30,
@@ -219,7 +220,23 @@ window.addEventListener('pageshow', (e) => {
 window.addEventListener('online', () => {
   if (!manual) refresh()
 })
+function confirmWeight(rider) {
+  const { error } = target({ ...cfg, rider })
+  if (error) {
+    edit(true)
+    $('rider').value = rider
+    set('err', error)
+    return
+  }
+  cfg.rider = rider
+  cfg.weightReviewed = true
+  save()
+  render()
+}
+$('useDefault').onclick = () => confirmWeight(70)
+$('keepWeight').onclick = () => confirmWeight(cfg.rider)
 function tire() {
+  show('weightHint', cfg.rider === 74 && !cfg.weightReviewed)
   const road = num('outside'),
     pump = num('room')
   const { ref, error: invalid, loads, mass, pad } = target(cfg)
@@ -238,7 +255,7 @@ function tire() {
         converted.values[1] +
         ' psi，降温或升温至室外 ' +
         road +
-        '°C 后达到目标。',
+        '°C 后接近参考值。',
   )
   set(
     'editMass',
@@ -256,6 +273,14 @@ function tire() {
           ' psi'
       : '请检查参数',
   )
+  show('splitInfo', !!values)
+  if (values) {
+    const gap = values[1] - values[0]
+    set('gap', gap ? '为什么后轮高 ' + gap + ' psi？' : '为什么前后轮相同？')
+    set('splitMath', '前后配重按 ' + cfg.balance + '% / ' + (100 - cfg.balance) +
+      '% 计算。后轮多承重 ' + (loads[1] - loads[0]).toFixed(1) +
+      ' kg。两轮按相同胎宽、约 15% 静态下沉量分别估算，向上取整。路面与骑行修正两轮相同。')
+  }
   $('front')
     .closest('.split')
     .classList.toggle('long', !!values?.some((v) => v >= 100))
@@ -270,7 +295,7 @@ function tire() {
     )
     if (changed) flash(el)
   }
-  set('summary', error || '骑行前，轮胎与室外同温时测量')
+  set('summary', error || '静态负载估算 · 骑行前与室外同温时测量')
   $('summary').classList.toggle('warn', !!error)
   set(
     'limitInfo',
@@ -329,7 +354,7 @@ function gear() {
   }
   $('scrub').value = speed
   const { best: g, next, rows } = result
-  const label = (g) => g.front + ' × ' + g.rear
+  const label = (g) => g.front + ' × ' + g.rear + ' · ' + g.position + '档'
   const prev = $('choice').dataset.gear
   $('choice').innerHTML =
     '<strong>' +
@@ -338,9 +363,9 @@ function gear() {
     g.rear +
     '</strong><div>' +
     (rings.length === 1 ? '单盘' : g.front === rings[0] ? '大盘' : '小盘') +
-    ' · 飞轮从小数第 ' +
+    ' · 后拨第 ' +
     g.position +
-    ' 片</div><span>' +
+    ' 档</div><span>' +
     speed +
     ' km/h 时 <b>' +
     g.cadence.toFixed(1) +
@@ -415,7 +440,7 @@ function gear() {
       '</td><td class="' +
       (change ? 'change' : '') +
       '">' +
-      label(gear) +
+      gear.front + '×' + gear.rear + ' · ' + gear.position + '档' +
       (change ? ' ↔' : '') +
       '</td><td>' +
       gear.cadence.toFixed(1) +
@@ -433,7 +458,7 @@ function gear() {
       ' mm',
   )
   $('matrix').innerHTML =
-    '<thead><tr><th>飞轮</th>' +
+    '<thead><tr><th>后拨 · 飞轮</th>' +
     rings
       .map(
         (n, i) =>
@@ -445,12 +470,12 @@ function gear() {
       )
       .join('') +
     '</tr></thead><tbody>' +
-    rows
+    rows.slice().reverse()
       .map(
-        (row, i) =>
-          '<tr><th scope="row">' +
-          cogs[i] +
-          'T</th>' +
+        (row) =>
+          '<tr><th scope="row"><span class="gearNo' +
+          (row.includes(g) ? ' selected' : '') + '">' +
+          row[0].position + '档</span> ' + row[0].rear + 'T</th>' +
           row
             .map(
               (v) =>
@@ -516,7 +541,7 @@ $('form').onsubmit = (e) => {
       (low ?? 0) >= (high ?? 161)
     )
       return set('err', '请核对上下限')
-    Object.assign(cfg, next)
+    Object.assign(cfg, next, { weightReviewed: true })
   } else {
     const next = Object.fromEntries(
       gearFields.map((k) => [k, k === 'mm' ? num(k) : $(k).value]),

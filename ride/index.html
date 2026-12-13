@@ -31,7 +31,7 @@
 <p hidden id="storageWarning" class="note">无法本地保存，关闭后设置可能丢失。</p>
 <section id="tire">
  <div class="hero poster">
-  <div class="eyebrow"><h1>室外目标胎压</h1><button class="link" id="editBase" aria-label="车辆参数">S-WORKS / SL8 ›</button></div>
+  <div class="eyebrow"><h1>室外胎压参考</h1><button class="link" id="editBase" aria-label="车辆参数">S-WORKS / SL8 ›</button></div>
   <div class="split" aria-live="polite">
     <div><div class="ticks" aria-hidden="true"></div>前轮<strong id="front">—</strong><small>PSI</small></div>
     <div><div class="ticks" aria-hidden="true"></div>后轮<strong id="rear">—</strong><small>PSI</small></div>
@@ -46,6 +46,9 @@
    <p id="adjust" aria-live="polite"></p>
    <div class="line foot"><span id="last"></span><button class="link" id="sync"><svg><use href="#reload"/></svg><span id="syncText">刷新气温</span></button></div>
  </details>
+ <div id="weightHint" class="line" hidden>
+  <span>骑手净重 74 kg</span><button class="link" id="useDefault">更新为 70 kg</button><button class="link" id="keepWeight">保留</button>
+ </div>
  <button class="note" id="limitInfo"></button>
  <div class="panel" id="profile">
   <div class="line"><h2>骑行条件</h2><button class="link" id="editMass"></button></div>
@@ -54,6 +57,12 @@
    <label>骑行偏好<select id="pace"><option value="comfort">舒适</option><option value="normal">日常巡航</option><option value="fast">高速训练</option></select></label>
   </div>
   <p id="loadInfo"></p>
+  <details id="splitInfo">
+   <summary id="gap"></summary>
+   <p id="splitMath"></p>
+   <p>两轮保持等高，带齐装备按平时骑姿分别称重，再到车辆参数填入前轮占比。默认 45% 是估计值。</p>
+   <p>刹车时负载会前移，过坑还会有瞬时冲击。静态估算没有验证防夹胎余量，别只为追求这个差值降低前轮胎压。<a href="https://www.renehersecycles.com/myth-11-rear-tires-should-run-at-higher-pressure/">了解动态负载</a></p>
+  </details>
  </div>
 
  <details class="panel"><summary>如何兼顾舒适和防夹胎？</summary>
@@ -98,7 +107,7 @@
   <div class="line"><h2 id="tableTitle">各档时速</h2><div class="switch" id="view"><button data-value="kmh">时速</button><button data-value="cadence">踏频</button></div></div>
   <p id="caption"></p>
   <table id="matrix"></table>
-  <p>✓ 推荐　↗ 链线偏斜　× 极端交叉链。按飞轮位置估算，双盘低速优先小盘、高速优先大盘，再匹配踏频。单盘按踏频选档。</p>
+  <p>后拨从最大飞轮第 1 档开始。✓ 推荐　↗ 链线偏斜　× 极端交叉链。按飞轮位置估算，双盘低速优先小盘、高速优先大盘，再匹配踏频。单盘按踏频选档。</p>
  </div>
 </section>
 <footer id="offline"></footer>

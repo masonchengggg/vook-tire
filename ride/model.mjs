@@ -73,7 +73,7 @@ export function gears(rings, cogs, mm, rpm, speed) {
         rear,
         cross,
         preferred,
-        position: i + 1,
+        position: cogs.length - i,
         kmh: rpm * factor,
         cadence: speed / factor,
       }
@@ -108,7 +108,7 @@ export function target({ rider, bike, kit, width, balance, surface, pace }) {
     b = curves[index],
     f = (width - a[0]) / (b[0] - a[0])
   const estimate = (kg, c) => c[1] + ((kg - 30) * (c[2] - c[1])) / 40
-  // Small Vook setup allowances. Never reduce below the load estimate on impacts.
+  // Small empirical allowances. Never reduce below the load estimate on impacts.
   const pad = Math.max(
     surface === 'impact' ? 2 : 0,
     (surface === 'smooth' ? 1 : 0) +
