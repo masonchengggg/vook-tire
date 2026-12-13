@@ -94,30 +94,81 @@ const curves = [
   [32, 37, 94],
   [37, 30, 71],
 ]
-export function target({ rider, bike, kit, width, balance, surface, pace }) {
+function berto(kg, width) {
+  const index = curves.findIndex((c, i) => i > 0 && width <= c[0])
+  const a = curves[index - 1],
+    b = curves[index]
+  const f = (width - a[0]) / (b[0] - a[0])
+  const estimate = (c) => c[1] + ((kg - 30) * (c[2] - c[1])) / 40
+  return estimate(a) * (1 - f) + estimate(b) * f
+}
+
+// SL8 Lab policy, not manufacturer limits or a validated impact threshold.
+// RH Pro reference: 80 kg, 30 mm, 21 mm hooked, tubes, top-tier road,
+// medium / intermediate, smooth asphalt, firm: 4.20 / 4.65 bar.
+// SILCA Lite 80 kg, 30 mm: 67.5 / 69.5 psi. The common mean is used
+// as an optional performance reference, never a prescribed wheel split.
+const psiPerBar = 14.5037738
+const roadMix = {
+  road: { comfort: 0, normal: 1 / 3, fast: 2 / 3 },
+  smooth: { comfort: 1 / 4, normal: 1 / 2, fast: 1 },
+  rough: { comfort: 0, normal: 0, fast: 0 },
+  wet: { comfort: 0, normal: 0, fast: 0 },
+  impact: { comfort: 0, normal: 0, fast: 0 },
+}
+export function target({
+  rider,
+  bike,
+  kit,
+  width,
+  rearWidth,
+  balance,
+  surface,
+  pace,
+}) {
   if (!inRange(rider, 35, 135) || !inRange(bike, 3, 35) || !inRange(kit, 0, 30))
     return { error: '请检查骑手、车和装备重量' }
-  if (!inRange(width, 25, 37) || !inRange(balance, 35, 50))
+  const widths = [width, rearWidth ?? width]
+  if (!widths.every((w) => inRange(w, 25, 37)) || !inRange(balance, 35, 50))
     return { error: '仅支持 25–37 mm 实测胎宽、35–50% 前轮负载' }
+  const mix = roadMix[surface]?.[pace]
+  if (!inRange(mix, 0, 1)) return { error: '请重新选择路面和骑行偏好' }
   const mass = rider + bike + kit,
     loads = [(mass * balance) / 100, (mass * (100 - balance)) / 100]
   if (!loads.every((kg) => inRange(kg, 27, 70)))
     return { error: '单轮载重超出图表范围（27–70 kg），请复核配重' }
-  const index = curves.findIndex((c, i) => i > 0 && width <= c[0])
-  const a = curves[index - 1],
-    b = curves[index],
-    f = (width - a[0]) / (b[0] - a[0])
-  const estimate = (kg, c) => c[1] + ((kg - 30) * (c[2] - c[1])) / 40
-  // Small empirical allowances. Never reduce below the load estimate on impacts.
-  const pad = Math.max(
-    surface === 'impact' ? 2 : 0,
-    (surface === 'smooth' ? 1 : 0) +
-      (pace === 'fast' ? 2 : pace === 'normal' && surface === 'road' ? 1 : 0),
-  )
-  const ref = loads.map((kg) =>
-    Math.ceil(estimate(kg, a) * (1 - f) + estimate(kg, b) * f + pad),
-  )
-  return { ref, loads, mass, pad }
+
+  const impact = surface === 'impact'
+  const wheels = widths.map((w, i) => {
+    const staticPsi = berto(loads[i], w)
+    // Scale the shared support reference by total load and each actual width.
+    // On sharp edges give both tires the heavier wheel's load at their own width.
+    const scale = berto(mass / 2, w) / berto(40, 30)
+    const reserve = (impact ? 4.65 : 4.2) * psiPerBar * scale
+    const base = Math.max(
+      staticPsi,
+      reserve,
+      impact ? berto(Math.max(...loads), w) : 0,
+    )
+    // Approximate local sensitivities from the 70–90 kg and 28–32 mm checks.
+    // Outside those samples retain the nearest reference's ratio to the
+    // equal-load Berto estimate. This keeps the result monotone in load/width.
+    const m = Math.max(70, Math.min(90, mass))
+    const t = Math.max(28, Math.min(32, w))
+    const efficiency =
+      (68.5 * (m / 80) ** 0.15 * (30 / t) ** 1.6 * berto(mass / 2, w)) /
+      berto(m / 2, t)
+    const uplift = mix * Math.max(0, efficiency - base)
+    return {
+      staticPsi,
+      reserve,
+      base,
+      uplift,
+      psi: Math.ceil(base + uplift - 1e-8),
+    }
+  })
+  const ref = wheels.map((w) => w.psi)
+  return { ref, loads, mass, wheels, widths, impact, mix }
 }
 export const stationURL = 'https://www.nmc.cn/rest/real/'
 export function observation(json, now = Date.now()) {

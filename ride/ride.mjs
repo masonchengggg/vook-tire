@@ -25,6 +25,7 @@ const cfg = {
   bike: 7.2,
   kit: 1.5,
   width: 30,
+  rearWidth: null,
   balance: 45,
   surface: 'road',
   pace: 'comfort',
@@ -239,7 +240,15 @@ function tire() {
   show('weightHint', cfg.rider === 74 && !cfg.weightReviewed)
   const road = num('outside'),
     pump = num('room')
-  const { ref, error: invalid, loads, mass, pad } = target(cfg)
+  const {
+    ref,
+    error: invalid,
+    loads,
+    mass,
+    wheels,
+    widths,
+    impact,
+  } = target(cfg)
   const { values, error } = invalid
     ? { error: invalid }
     : pressures(ref, 20, 20, cfg.low, cfg.high)
@@ -257,9 +266,11 @@ function tire() {
         road +
         '°C 后接近参考值。',
   )
+  const widthLabel =
+    widths && widths[0] !== widths[1] ? widths.join('/') : cfg.width
   set(
     'editMass',
-    mass ? mass.toFixed(1) + ' kg · ' + cfg.width + ' mm ›' : '检查重量 ›',
+    mass ? mass.toFixed(1) + ' kg · ' + widthLabel + ' mm ›' : '检查重量 ›',
   )
   set(
     'loadInfo',
@@ -268,18 +279,51 @@ function tire() {
           loads[0].toFixed(1) +
           ' kg · 后轮 ' +
           loads[1].toFixed(1) +
-          ' kg · 修正 +' +
-          pad +
-          ' psi'
+          ' kg'
       : '请检查参数',
+  )
+  const outsideSample =
+    mass < 70 || mass > 90 || widths?.some((w) => w < 28 || w > 32)
+  const note = impact
+    ? '接缝冲击按较重一轮预留支撑，请减速避让。'
+    : ['rough', 'wet'].includes(cfg.surface)
+      ? '保留内胎支撑，不额外降压或按速度加压。'
+      : ''
+  set(
+    'terrainNote',
+    values
+      ? note + (outsideSample ? '超出主要参考样本，请谨慎核对。' : '')
+      : '',
   )
   show('splitInfo', !!values)
   if (values) {
     const gap = values[1] - values[0]
-    set('gap', gap ? '为什么后轮高 ' + gap + ' psi？' : '为什么前后轮相同？')
-    set('splitMath', '前后配重按 ' + cfg.balance + '% / ' + (100 - cfg.balance) +
-      '% 计算。后轮多承重 ' + (loads[1] - loads[0]).toFixed(1) +
-      ' kg。两轮按相同胎宽、约 15% 静态下沉量分别估算，向上取整。路面与骑行修正两轮相同。')
+    set(
+      'gap',
+      gap
+        ? '为什么' +
+            (gap > 0 ? '后轮' : '前轮') +
+            '高 ' +
+            Math.abs(gap) +
+            ' psi？'
+        : '为什么前后轮相同？',
+    )
+    set(
+      'splitMath',
+      '前轮占重 ' +
+        cfg.balance +
+        '%，后轮多承重 ' +
+        (loads[1] - loads[0]).toFixed(1) +
+        ' kg。前后胎宽分别为 ' +
+        widths.join(' / ') +
+        ' mm。',
+    )
+    for (const [i, w] of wheels.entries()) {
+      for (const [j, key] of ['staticPsi', 'base', 'uplift', 'psi'].entries()) {
+        $('pressureSteps').tBodies[0].rows[j].cells[i + 1].textContent =
+          (j === 2 ? '+' : '') + w[key].toFixed(key === 'psi' ? 0 : 1)
+      }
+    }
   }
   $('front')
     .closest('.split')
@@ -295,12 +339,12 @@ function tire() {
     )
     if (changed) flash(el)
   }
-  set('summary', error || '静态负载估算 · 骑行前与室外同温时测量')
+  set('summary', error || '开口胎 · 骑行前与室外同温时测量')
   $('summary').classList.toggle('warn', !!error)
   set(
     'limitInfo',
     cfg.low === null || cfg.high === null
-      ? '模型估算 · 请核对胎宽、重量和器材限压 ›'
+      ? '限压未填全 · 核对外胎、轮圈与内胎 ›'
       : '限压 ' + cfg.low + '–' + cfg.high + ' psi · 请预留升温余量 ›',
   )
 }
@@ -440,7 +484,12 @@ function gear() {
       '</td><td class="' +
       (change ? 'change' : '') +
       '">' +
-      gear.front + '×' + gear.rear + ' · ' + gear.position + '档' +
+      gear.front +
+      '×' +
+      gear.rear +
+      ' · ' +
+      gear.position +
+      '档' +
       (change ? ' ↔' : '') +
       '</td><td>' +
       gear.cadence.toFixed(1) +
@@ -470,12 +519,18 @@ function gear() {
       )
       .join('') +
     '</tr></thead><tbody>' +
-    rows.slice().reverse()
+    rows
+      .slice()
+      .reverse()
       .map(
         (row) =>
           '<tr><th scope="row"><span class="gearNo' +
-          (row.includes(g) ? ' selected' : '') + '">' +
-          row[0].position + '档</span> ' + row[0].rear + 'T</th>' +
+          (row.includes(g) ? ' selected' : '') +
+          '">' +
+          row[0].position +
+          '档</span> ' +
+          row[0].rear +
+          'T</th>' +
           row
             .map(
               (v) =>
@@ -504,7 +559,16 @@ function drive(c) {
       .map(Number)
   return { rings, cogs }
 }
-const tireFields = ['rider', 'bike', 'kit', 'width', 'balance', 'low', 'high'],
+const tireFields = [
+    'rider',
+    'bike',
+    'kit',
+    'width',
+    'rearWidth',
+    'balance',
+    'low',
+    'high',
+  ],
   gearFields = ['rings', 'cogs', 'mm', 'ringText', 'cogText']
 let editingTire
 function extra() {

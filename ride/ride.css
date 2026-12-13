@@ -1036,3 +1036,25 @@ dialog .grid {
   gap: 4px;
 }
 #weightHint button { font-size: inherit; }
+
+#terrainNote:empty {
+  display: none;
+}
+#terrainNote {
+  font-weight: 550;
+  color: var(--accent);
+}
+#pressureSteps {
+  font-variant-numeric: tabular-nums;
+}
+#pressureSteps th:first-child {
+  text-align: left;
+  white-space: nowrap;
+}
+#pressureSteps td {
+  width: 27%;
+  font-size: 16px;
+}
+#pressureSteps tbody tr:last-child td {
+  color: var(--accent);
+}

@@ -57,16 +57,28 @@
    <label>骑行偏好<select id="pace"><option value="comfort">舒适</option><option value="normal">日常巡航</option><option value="fast">高速训练</option></select></label>
   </div>
   <p id="loadInfo"></p>
+  <p id="terrainNote"></p>
   <details id="splitInfo">
    <summary id="gap"></summary>
    <p id="splitMath"></p>
-   <p>两轮保持等高，带齐装备按平时骑姿分别称重，再到车辆参数填入前轮占比。默认 45% 是估计值。</p>
-   <p>刹车时负载会前移，过坑还会有瞬时冲击。静态估算没有验证防夹胎余量，别只为追求这个差值降低前轮胎压。<a href="https://www.renehersecycles.com/myth-11-rear-tires-should-run-at-higher-pressure/">了解动态负载</a></p>
+   <table id="pressureSteps" aria-label="前后胎压计算分解，单位 psi">
+    <thead><tr><th>估算 · psi</th><th>前轮</th><th>后轮</th></tr></thead>
+    <tbody>
+     <tr><th scope="row">静态承重</th><td></td><td></td></tr>
+     <tr><th scope="row">计入支撑</th><td></td><td></td></tr>
+     <tr><th scope="row">路面与骑法</th><td></td><td></td></tr>
+     <tr><th scope="row">室外参考</th><td></td><td></td></tr>
+    </tbody>
+   </table>
+   <p>先取静态承重和支撑参考中的较高值，再加路面与骑法修正。中间值只显示一位小数，最后按原值向上取整。支撑参考随总重和各轮实测胎宽变化。刹车时重心前移，前轮不能只看静态载荷。</p>
+   <p>默认前轮占比 45% 仅供试算。两轮等高，带齐装备按平时骑姿分别称重，可得到更可靠的配重。</p>
   </details>
  </div>
 
  <details class="panel"><summary>如何兼顾舒适和防夹胎？</summary>
-  <p>按人、车和装备总重分配前后轮载荷。用<a href="https://www.renehersecycles.com/wp-content/uploads/2015/03/BQTireDrop.pdf">Berto 15% 下沉量图</a>按实测胎宽和单轮重量插值，向上取整。仅作有钩轮圈、开口胎加内胎的起点，未经特定 TPU 实测。</p><p>舒适模式以图表值为起点。平整柏油加 1 psi，一般铺装巡航加 1 psi，高速训练加 2 psi，坑洼至少加 2 psi。以上是应用经验修正。雨天和粗糙路面不额外降压。</p>
+  <p>适用于有钩圈、开口胎和内胎。SL8 Lab 根据<a href="https://www.renehersecycles.com/wp-content/uploads/2015/03/BQTireDrop.pdf">Berto 下沉量图</a>估算单轮承重。再参考<a href="https://www.renehersecycles.com/rh-x-cal-poly-pomona-tire-pressure-calculator-3-0/">René Herse × Cal Poly 3.0</a>对前轮制动支撑和触底的考虑，避免前轮因静态载荷小而过度降压。</p>
+  <p>舒适模式侧重减少颠簸。在一般和平整铺装上，巡航和高速模式会适当靠近<a href="https://silca.cc/pages/sppc-lite">SILCA Lite</a>的滚阻参考。粗糙、湿滑时不追加速度修正。遇到坑洼接缝按较重一轮估算支撑，仍应减速避让。</p>
+  <p>这是 SL8 Lab 本地经验模型，参考两家公开方法与示例，未经实车冲击测试。参考样本集中在总重 70–90 kg、胎宽 28–32 mm，范围外误差可能更大。两家计算器均未给出这套 TPU 的防夹胎临界值。请核对器材限制，遇到触底、侧壁发软或异常漏气时停下检查。</p>
   <p>先让轮胎在打气环境中冷却至室温。按绝对压力和开尔文温度折算，假定体积与气压不变，结果向上取到 0.1 psi。室外打气无需温差补偿。</p>
   <p>若平路太颠，先排除打气过量。低压可能夹胎，坑洞前减速避让。气温不等于胎温，暴晒、升温和表误差都需留余量。骑前复测，无法保证不爆胎。</p>
   <p><a href="https://www.continental-tires.com/tire-knowledge/tire-rim-combinations-etrto-standards/">马牌轮胎与轮圈指南</a> · 优先 <a href="https://www.nmc.cn/publish/forecast/ASH/shanghai.html">中央气象台上海站</a>，备用 <a href="https://open-meteo.com/">Open-Meteo</a>，使用上海市中心固定坐标。</p>
@@ -127,8 +139,10 @@
     <label>骑手净重<span class="box"><input id="rider" inputmode="decimal" required>kg</span></label>
     <label>整车重量<span class="box"><input id="bike" inputmode="decimal" required>kg</span></label>
     <label>衣物、水和行李<span class="box"><input id="kit" inputmode="decimal" required>kg</span></label>
-    <label>实测充气胎宽<span class="box"><input id="width" inputmode="decimal" required>mm</span></label>
+    <label>前胎实测宽度<span class="box"><input id="width" inputmode="decimal" required>mm</span></label>
    </div>
+   <label>后胎实测宽度<span class="box"><input id="rearWidth" inputmode="decimal" placeholder="同前轮">mm</span></label>
+   <p>按充气后最宽处的实测值填写。后胎留空时与前轮同宽。</p>
    <label>前轮负载比例<span class="box"><input id="balance" inputmode="decimal" required>%</span></label>
    <p>两轮保持等高，坐上车分别称重。前轮重量除以总重即为前轮比例。未测时暂估 45%。</p>
    <h3>器材限制 · psi</h3>
