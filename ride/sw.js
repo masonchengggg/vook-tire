@@ -1,5 +1,5 @@
 const prefix = 'vook-ride-'
-const version = prefix + '6'
+const version = prefix + '7'
 const files = [
   './',
   './index.html',
@@ -18,8 +18,8 @@ self.addEventListener('install', (event) =>
   event.waitUntil(
     (async () => {
       const cache = await caches.open(version)
-      const older = (await caches.keys()).filter(
-        (k) => k === prefix + '4' || k === prefix + '5',
+      const older = (await caches.keys()).filter((k) =>
+        ['4', '5', '6'].some((n) => k === prefix + n),
       )
       // The bike photo did not change since release 4. Avoid a 2 MB download
       // when upgrading an existing home-screen app on a slow connection.
@@ -38,7 +38,7 @@ self.addEventListener('install', (event) =>
           if (!response.ok) throw Error('Asset unavailable')
           if (
             url.endsWith('/ride.mjs') &&
-            !(await response.clone().text()).includes('SL8 Lab · v6')
+            !(await response.clone().text()).includes('SL8 Lab · v7')
           )
             throw Error('Version mismatch')
           await cache.put(url, response)

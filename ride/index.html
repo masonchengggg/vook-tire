@@ -24,28 +24,20 @@
 </defs></svg>
 <header>
  <div class="brand"><svg viewBox="0 0 30 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M8 2h6L7 22H1zM16 2h6l-7 20H9zM24 2h6l-7 20h-6z"/></svg>SL8 LAB</div>
- <button id="weather" aria-label="上海天气与气温设置"><svg><use href="#cloud"/></svg>上海 <b id="temp">···</b></button>
+ <button id="weather" aria-label="上海天气与气温设置"><svg><use href="#cloud"/></svg><span id="city">上海</span> <b id="temp">···</b></button>
  <button id="settings" aria-label="车辆设置"><svg><use href="#tune"/></svg></button>
 </header>
 <main>
 <p hidden id="storageWarning" class="note">无法本地保存，关闭后设置可能丢失。</p>
 <section id="tire">
  <div class="hero poster">
-  <div class="eyebrow"><h1>室外胎压参考</h1><button class="link" id="editBase" aria-label="车辆参数">S-WORKS / SL8 ›</button></div>
+  <div class="eyebrow"><h1>出发前打气</h1><button class="link" id="editBase" aria-label="车辆参数">S-WORKS / SL8 ›</button></div>
   <div class="split" aria-live="polite">
     <div><div class="ticks" aria-hidden="true"></div>前轮<strong id="front">—</strong><small>PSI</small></div>
     <div><div class="ticks" aria-hidden="true"></div>后轮<strong id="rear">—</strong><small>PSI</small></div>
   </div>
-  <div class="summary" id="summary"></div>
+  <div class="summary" id="summary" role="status"></div>
  </div>
- <details id="convert"><summary>室内打气换算</summary>
-   <div class="grid" id="air">
-    <label>打气处温度<span class="box"><input id="room" inputmode="decimal" aria-label="打气处温度">°C</span></label>
-    <label>骑行气温<span class="box"><input id="outside" inputmode="text" placeholder="输入" aria-label="骑行气温">°C</span></label>
-   </div>
-   <p id="adjust" aria-live="polite"></p>
-   <div class="line foot"><span id="last"></span><button class="link" id="sync"><svg><use href="#reload"/></svg><span id="syncText">刷新气温</span></button></div>
- </details>
  <div id="weightHint" class="line" hidden>
   <span>骑手净重 74 kg</span><button class="link" id="useDefault">更新为 70 kg</button><button class="link" id="keepWeight">保留</button>
  </div>
@@ -56,10 +48,10 @@
    <label>路面<select id="surface"><option value="road">一般铺装</option><option value="smooth">平整柏油</option><option value="rough">粗糙铺装</option><option value="wet">湿滑铺装</option><option value="impact">坑洼接缝</option></select></label>
    <label>骑行偏好<select id="pace"><option value="comfort">舒适</option><option value="normal">日常巡航</option><option value="fast">高速训练</option></select></label>
   </div>
-  <p id="loadInfo"></p>
   <p id="terrainNote"></p>
   <details id="splitInfo">
    <summary id="gap"></summary>
+   <p id="loadInfo"></p>
    <p id="splitMath"></p>
    <table id="pressureSteps" aria-label="前后胎压计算分解，单位 psi">
     <thead><tr><th>估算 · psi</th><th>前轮</th><th>后轮</th></tr></thead>
@@ -70,19 +62,11 @@
      <tr><th scope="row">室外参考</th><td></td><td></td></tr>
     </tbody>
    </table>
-   <p>先取静态承重和支撑参考中的较高值，再加路面与骑法修正。中间值只显示一位小数，最后按原值向上取整。支撑参考随总重和各轮实测胎宽变化。刹车时重心前移，前轮不能只看静态载荷。</p>
-   <p>默认前轮占比 45% 仅供试算。两轮等高，带齐装备按平时骑姿分别称重，可得到更可靠的配重。</p>
+   <p>先按每轮载重和实测胎宽计算，再为刹车时的前轮支撑留余量。路面修正后分别向上取整。表中过程值只显示一位小数。</p>
+   <p>室外打气时，等胎温接近气温再测。气温变化大时重新检查，别按骑热后的读数放气。避开坑洞，触底或漏气请停车检查。</p>
+   <p>仅供有钩圈、开口胎和内胎试算。参考 <a href="https://www.renehersecycles.com/wp-content/uploads/2015/03/BQTireDrop.pdf">Berto</a>、<a href="https://www.renehersecycles.com/rh-x-cal-poly-pomona-tire-pressure-calculator-3-0/">René Herse 3.0</a> 和 <a href="https://silca.cc/pages/sppc-lite">SILCA</a>。本地模型未经实车冲击测试，不能保证不夹胎。<a href="https://www.continental-tires.com/tire-knowledge/tire-rim-combinations-etrto-standards/">马牌限压指南</a></p>
   </details>
  </div>
-
- <details class="panel"><summary>如何兼顾舒适和防夹胎？</summary>
-  <p>适用于有钩圈、开口胎和内胎。SL8 Lab 根据<a href="https://www.renehersecycles.com/wp-content/uploads/2015/03/BQTireDrop.pdf">Berto 下沉量图</a>估算单轮承重。再参考<a href="https://www.renehersecycles.com/rh-x-cal-poly-pomona-tire-pressure-calculator-3-0/">René Herse × Cal Poly 3.0</a>对前轮制动支撑和触底的考虑，避免前轮因静态载荷小而过度降压。</p>
-  <p>舒适模式侧重减少颠簸。在一般和平整铺装上，巡航和高速模式会适当靠近<a href="https://silca.cc/pages/sppc-lite">SILCA Lite</a>的滚阻参考。粗糙、湿滑时不追加速度修正。遇到坑洼接缝按较重一轮估算支撑，仍应减速避让。</p>
-  <p>这是 SL8 Lab 本地经验模型，参考两家公开方法与示例，未经实车冲击测试。参考样本集中在总重 70–90 kg、胎宽 28–32 mm，范围外误差可能更大。两家计算器均未给出这套 TPU 的防夹胎临界值。请核对器材限制，遇到触底、侧壁发软或异常漏气时停下检查。</p>
-  <p>先让轮胎在打气环境中冷却至室温。按绝对压力和开尔文温度折算，假定体积与气压不变，结果向上取到 0.1 psi。室外打气无需温差补偿。</p>
-  <p>若平路太颠，先排除打气过量。低压可能夹胎，坑洞前减速避让。气温不等于胎温，暴晒、升温和表误差都需留余量。骑前复测，无法保证不爆胎。</p>
-  <p><a href="https://www.continental-tires.com/tire-knowledge/tire-rim-combinations-etrto-standards/">马牌轮胎与轮圈指南</a> · 优先 <a href="https://www.nmc.cn/publish/forecast/ASH/shanghai.html">中央气象台上海站</a>，备用 <a href="https://open-meteo.com/">Open-Meteo</a>，使用上海市中心固定坐标。</p>
- </details>
 </section>
 <section id="gear" hidden>
  <div class="hero gear poster">
@@ -128,6 +112,16 @@
 <button id="toTire"><svg><use href="#gauge"/></svg>胎压</button>
 <button id="toGear"><svg><use href="#cog"/></svg>齿比</button>
 </nav>
+<dialog id="climate" aria-labelledby="climateTitle">
+ <form id="air">
+  <div class="line"><h2 id="climateTitle">室外气温</h2><button class="link" id="closeAir" type="button">关闭</button></div>
+  <p>轮胎接近室外气温时，按首页读数打气。只改气温，目标胎压不变。</p>
+  <label>手动气温<span class="box"><input id="outside" type="text" inputmode="text" autocomplete="off" placeholder="−30 至 55" aria-label="室外气温">°C</span></label>
+  <div class="line foot"><span id="last"></span><button type="button" class="link" id="sync"><svg><use href="#reload"/></svg><span id="syncText">刷新气温</span></button></div>
+  <p role="alert" class="warn" id="airError"></p>
+  <button id="applyAir" class="primary" type="submit">使用 1 小时后恢复自动</button>
+ </form>
+</dialog>
 <dialog id="prefs" aria-labelledby="prefTitle">
  <form id="form">
   <div class="line"><h2 id="prefTitle">车辆设置</h2><button type="button" class="link" id="cancel">取消</button></div>

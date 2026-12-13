@@ -13,30 +13,26 @@ export function fresh(data, now = Date.now()) {
     inRange(now / 1000 - data.time, -300, 3600)
   )
 }
-export function atTemp(psi, from, to) {
-  return ((psi + 14.696) * (to + 273.15)) / (from + 273.15) - 14.696
-}
-// Never silently clip the target to a limit. Check both ends, including pump rounding.
-export function pressures(ref, pump, road, low, high) {
-  if (!inRange(road, -30, 55) || !inRange(pump, -30, 55))
-    return { error: '请确认打气和骑行气温（−30 至 55°C）' }
-  if (!ref.every((n) => inRange(n, 20, 130)))
-    return { error: '已超出估算范围，请核对负载、胎宽和器材限制' }
+// Cold gauge readings measured at outdoor equilibrium. No second temperature,
+// assumed room temperature or correction based on ambient temperature alone.
+export function pressures(ref, low = null, high = null) {
+  if (
+    !Array.isArray(ref) ||
+    ref.length !== 2 ||
+    !ref.every((n) => inRange(n, 20, 130))
+  )
+    return { error: '超出估算范围，请核对负载和实测胎宽' }
   if (
     (low !== null && !inRange(low, 1, 160)) ||
     (high !== null && !inRange(high, 1, 160)) ||
     (low !== null && high !== null && low >= high)
   )
     return { error: '请检查器材压力上下限' }
-  const values = ref.map(
-    (p) => Math.ceil(atTemp(p, road, pump) * 10 - 1e-8) / 10,
-  )
-  const all = [...ref, ...values, ...values.map((p) => atTemp(p, pump, road))]
-  if (high !== null && Math.max(...all) > high + 1e-8)
-    return { error: '预计超过器材上限，暂停建议。请核对温度与参数。' }
-  if (low !== null && Math.min(...all) < low - 1e-8)
-    return { error: '预计低于设定下限，暂停建议。请核对温度与参数。' }
-  return { values }
+  if (high !== null && Math.max(...ref) >= high)
+    return { error: '已达或超过器材上限，暂停建议' }
+  if (low !== null && Math.min(...ref) < low)
+    return { error: '低于器材下限，暂停建议' }
+  return { values: ref }
 }
 
 export function gears(rings, cogs, mm, rpm, speed) {

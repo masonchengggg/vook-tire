@@ -35,7 +35,7 @@ const cfg = {
   cogText: '',
   low: null,
   high: null,
-  room: 20,
+  manualWeather: null,
 
   rings: '50/34',
   cogs: '34',
@@ -60,7 +60,7 @@ try {
 } catch {
   show('storageWarning', true)
 }
-for (const k of ['room', 'rpm', 'speed', 'grade', 'effort', 'surface', 'pace'])
+for (const k of ['rpm', 'speed', 'grade', 'effort', 'surface', 'pace'])
   $(k).value = cfg[k]
 for (const id of ['surface', 'pace'])
   $(id).onchange = () => {
@@ -71,8 +71,6 @@ for (const id of ['surface', 'pace'])
   }
 let attempt = 0
 let page = 'tire',
-  manual = false,
-  request,
   pending = false,
   failed = false
 function switcher(id) {
@@ -104,28 +102,43 @@ function go(name) {
 }
 $('toTire').onclick = () => go('tire')
 $('toGear').onclick = () => go('gear')
+function currentWeather() {
+  if (fresh(cfg.manualWeather)) return cfg.manualWeather
+  return fresh(cfg.weather) ? cfg.weather : null
+}
 $('weather').onclick = () => {
-  go('tire')
-  $('convert').open = true
-  $('air').scrollIntoView({ block: 'center' })
-  if (!manual) refresh()
-  $('outside').focus({ preventScroll: true })
+  set('airError', '')
+  $('outside').value = currentWeather()?.temperature_2m ?? ''
+  $('climate').showModal()
+  weather()
+}
+$('closeAir').onclick = () => $('climate').close()
+$('air').onsubmit = (e) => {
+  e.preventDefault()
+  const t = parse($('outside').value.replace('−', '-'))
+  if (!inRange(t, -30, 55)) return set('airError', '请输入 −30 至 55°C 的气温')
+  cfg.manualWeather = {
+    temperature_2m: Math.round(t * 10) / 10,
+    time: Date.now() / 1000,
+  }
+  save()
+  weather()
+  $('climate').close()
 }
 function weather() {
-  const ready = fresh(cfg.weather)
-  set(
-    'temp',
-    manual
-      ? '手动'
-      : ready
-        ? cfg.weather.temperature_2m + '°'
-        : pending
-          ? '···'
-          : '—',
+  const reading = currentWeather()
+  const manual = fresh(cfg.manualWeather)
+  set('city', manual ? '手动' : '上海')
+  set('temp', reading ? reading.temperature_2m + '°' : pending ? '···' : '—')
+  $('weather').setAttribute(
+    'aria-label',
+    $('city').textContent +
+      '室外气温' +
+      (reading ? reading.temperature_2m + '°C' : '暂无数据') +
+      '，点按设置',
   )
-  if (!manual) $('outside').value = ready ? cfg.weather.temperature_2m : ''
-  const time = ready
-    ? new Date(cfg.weather.time * 1000).toLocaleTimeString('zh-CN', {
+  const time = reading
+    ? new Date(reading.time * 1000).toLocaleTimeString('zh-CN', {
         hour: '2-digit',
         minute: '2-digit',
         timeZone: 'Asia/Shanghai',
@@ -134,13 +147,12 @@ function weather() {
   set(
     'last',
     manual
-      ? '手动气温'
+      ? '手动 · ' + time
       : pending
         ? '正在获取…'
-        : ready
-          ? (failed ? '缓存 ' : (cfg.weather.source || 'Open-Meteo') + ' ') +
-            time
-          : '请手动输入气温',
+        : reading
+          ? (failed ? '缓存' : reading.source || 'Open-Meteo') + ' · ' + time
+          : '暂时无法获取',
   )
   set('syncText', manual ? '恢复自动' : failed ? '重新获取' : '刷新气温')
   if (page === 'tire') tire()
@@ -158,7 +170,7 @@ async function refresh() {
       stationURL + 'bwUMl',
       weatherURL,
     ]) {
-      request = new AbortController()
+      const request = new AbortController()
       const timer = setTimeout(() => request.abort(), 3800)
       try {
         const res = await fetch(url, {
@@ -186,41 +198,35 @@ async function refresh() {
   }
 }
 $('sync').onclick = () => {
-  manual = false
+  cfg.manualWeather = null
+  save()
+  set('airError', '')
   weather()
   refresh()
+  $('climate').close()
 }
-$('outside').oninput = () => {
-  manual = true
+function resumeWeather() {
   weather()
+  if (!fresh(cfg.manualWeather)) refresh()
 }
 setInterval(() => {
-  if (!document.hidden) {
-    weather()
-    if (
-      !manual &&
-      (!fresh(cfg.weather) ||
-        (Date.now() / 1000 - cfg.weather.time > 1200 &&
-          Date.now() - attempt > 900000))
-    )
-      refresh()
-  }
+  if (document.hidden) return
+  weather()
+  if (
+    !fresh(cfg.manualWeather) &&
+    (!fresh(cfg.weather) ||
+      (Date.now() / 1000 - cfg.weather.time > 1200 &&
+        Date.now() - attempt > 900000))
+  )
+    refresh()
 }, 60000)
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
-    weather()
-    if (!manual) refresh()
-  }
+  if (!document.hidden) resumeWeather()
 })
 window.addEventListener('pageshow', (e) => {
-  if (e.persisted) {
-    weather()
-    if (!manual) refresh()
-  }
+  if (e.persisted) resumeWeather()
 })
-window.addEventListener('online', () => {
-  if (!manual) refresh()
-})
+window.addEventListener('online', resumeWeather)
 function confirmWeight(rider) {
   const { error } = target({ ...cfg, rider })
   if (error) {
@@ -238,8 +244,6 @@ $('useDefault').onclick = () => confirmWeight(70)
 $('keepWeight').onclick = () => confirmWeight(cfg.rider)
 function tire() {
   show('weightHint', cfg.rider === 74 && !cfg.weightReviewed)
-  const road = num('outside'),
-    pump = num('room')
   const {
     ref,
     error: invalid,
@@ -251,21 +255,7 @@ function tire() {
   } = target(cfg)
   const { values, error } = invalid
     ? { error: invalid }
-    : pressures(ref, 20, 20, cfg.low, cfg.high)
-  const converted = invalid
-    ? { error: invalid }
-    : pressures(ref, pump, road, cfg.low, cfg.high)
-  set(
-    'adjust',
-    converted.error ||
-      '室内打到前 ' +
-        converted.values[0] +
-        ' / 后 ' +
-        converted.values[1] +
-        ' psi，降温或升温至室外 ' +
-        road +
-        '°C 后接近参考值。',
-  )
+    : pressures(ref, cfg.low, cfg.high)
   const widthLabel =
     widths && widths[0] !== widths[1] ? widths.join('/') : cfg.width
   set(
@@ -339,7 +329,14 @@ function tire() {
     )
     if (changed) flash(el)
   }
-  set('summary', error || '开口胎 · 骑行前与室外同温时测量')
+  const reading = currentWeather()
+  set(
+    'summary',
+    error ||
+      (reading
+        ? '室外 ' + reading.temperature_2m + '°C · 胎温接近气温时测量'
+        : '室外打气 · 胎温接近气温时测量'),
+  )
   $('summary').classList.toggle('warn', !!error)
   set(
     'limitInfo',
@@ -352,12 +349,11 @@ $('scrub').oninput = () => {
   $('speed').value = $('scrub').value
   $('speed').oninput()
 }
-for (const key of ['room', 'rpm', 'speed', 'grade', 'effort']) {
+for (const key of ['rpm', 'speed', 'grade', 'effort']) {
   $(key).oninput = () => {
     const bounds = {
       grade: [0, 25],
       effort: [40, 1000],
-      room: [-30, 55],
       rpm: [40, 150],
       speed: [1, 100],
     }
@@ -716,7 +712,7 @@ for (const poster of document.querySelectorAll('.poster')) {
 replay('tire')
 
 render()
-refresh()
+resumeWeather()
 if ('serviceWorker' in navigator) {
   const previous = navigator.serviceWorker.controller
   let changed = false
@@ -726,12 +722,12 @@ if ('serviceWorker' in navigator) {
       set('offline', '新版已就绪 · 点此刷新')
       $('offline').href = './'
     })
-  set('offline', 'SL8 Lab · v6 · 检查更新')
+  set('offline', 'SL8 Lab · v7 · 检查更新')
   navigator.serviceWorker
     .register('./sw.js', { scope: './', updateViaCache: 'none' })
     .then(() => navigator.serviceWorker.ready)
     .then(() => {
-      if (!changed) set('offline', 'SL8 Lab · v6 · 已缓存，可离线计算')
+      if (!changed) set('offline', 'SL8 Lab · v7 · 已缓存，可离线计算')
     })
-    .catch(() => set('offline', 'SL8 Lab · v6 · 未能缓存，点击重试'))
-} else set('offline', 'SL8 Lab · v6 · 在线版')
+    .catch(() => set('offline', 'SL8 Lab · v7 · 未能缓存，点击重试'))
+} else set('offline', 'SL8 Lab · v7 · 在线版')
