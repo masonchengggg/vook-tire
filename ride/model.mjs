@@ -13,9 +13,12 @@ export function fresh(data, now = Date.now()) {
     inRange(now / 1000 - data.time, -300, 3600)
   )
 }
-// Cold gauge readings measured at outdoor equilibrium. No second temperature,
-// assumed room temperature or correction based on ambient temperature alone.
-export function pressures(ref, low = null, high = null) {
+// Fixed air mass and volume. Convert gauge psi to absolute pressure and °C to K.
+function atTemp(psi, from, to) {
+  const atm = 14.696
+  return ((psi + atm) * (to + 273.15)) / (from + 273.15) - atm
+}
+export function pressures(ref, indoor, outdoor, low = null, high = null) {
   if (
     !Array.isArray(ref) ||
     ref.length !== 2 ||
@@ -28,11 +31,22 @@ export function pressures(ref, low = null, high = null) {
     (low !== null && high !== null && low >= high)
   )
     return { error: '请检查器材压力上下限' }
-  if (high !== null && Math.max(...ref) >= high)
+  if (!inRange(indoor, -30, 55) || !inRange(outdoor, -30, 55))
+    return { error: '请设置室内和室外温度' }
+  const pump = ref.map((p) => atTemp(p, outdoor, indoor))
+  const values = pump.map((p) => Math.round(p * 10) / 10)
+  // Check both endpoints, including the outdoor result of rounding the pump reading.
+  const all = [
+    ...ref,
+    ...pump,
+    ...values,
+    ...values.map((p) => atTemp(p, indoor, outdoor)),
+  ]
+  if (high !== null && Math.max(...all) >= high - 1e-8)
     return { error: '已达或超过器材上限，暂停建议' }
-  if (low !== null && Math.min(...ref) < low)
+  if (low !== null && Math.min(...all) < low - 1e-8)
     return { error: '低于器材下限，暂停建议' }
-  return { values: ref }
+  return { values }
 }
 
 export function gears(rings, cogs, mm, rpm, speed) {

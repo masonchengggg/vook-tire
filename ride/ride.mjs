@@ -35,6 +35,7 @@ const cfg = {
   cogText: '',
   low: null,
   high: null,
+  indoor: 20,
   manualWeather: null,
 
   rings: '50/34',
@@ -57,6 +58,11 @@ try {
   const saved = JSON.parse(localStorage.getItem(storageKey))
   if (saved)
     for (const key of Object.keys(cfg)) if (key in saved) cfg[key] = saved[key]
+  // v8 manual temperatures were display-only. Start compensation with live weather.
+  if (!inRange(saved?.indoor, -30, 55)) {
+    cfg.indoor = 20
+    cfg.manualWeather = null
+  }
 } catch {
   show('storageWarning', true)
 }
@@ -106,24 +112,64 @@ function currentWeather() {
   if (fresh(cfg.manualWeather)) return cfg.manualWeather
   return fresh(cfg.weather) ? cfg.weather : null
 }
-$('weather').onclick = () => {
+let editingOutside = false
+function editAir() {
+  editingOutside = false
   set('airError', '')
-  $('outside').value = currentWeather()?.temperature_2m ?? ''
-  $('climate').showModal()
+  $('indoor').value = cfg.indoor
   weather()
+  $('climate').showModal()
 }
+$('weather').onclick = editAir
 $('closeAir').onclick = () => $('climate').close()
-$('air').onsubmit = (e) => {
-  e.preventDefault()
-  const t = parse($('outside').value.replace('−', '-'))
-  if (!inRange(t, -30, 55)) return set('airError', '请输入 −30 至 55°C 的气温')
-  cfg.manualWeather = {
-    temperature_2m: Math.round(t * 10) / 10,
-    time: Date.now() / 1000,
+$('outside').oninput = () => {
+  editingOutside = true
+  airLabels()
+}
+function airLabels() {
+  const manual = editingOutside
+    ? !!$('outside').value.trim()
+    : fresh(cfg.manualWeather)
+  set('outsideLabel', manual ? '室外 · 手动' : '室外 · 自动')
+  set(
+    'syncText',
+    manual || fresh(cfg.manualWeather)
+      ? '恢复自动'
+      : failed
+        ? '重新获取'
+        : '刷新气温',
+  )
+  set(
+    'applyAir',
+    editingOutside && manual ? '保存 · 室外 1 小时后恢复自动' : '保存',
+  )
+}
+function saveAir(auto) {
+  const read = (id) => parse($(id).value.replace('−', '-'))
+  const indoor = read('indoor')
+  if (!inRange(indoor, -30, 55))
+    return set('airError', '室温请输入 −30 至 55°C')
+  if (auto || (editingOutside && !$('outside').value.trim())) {
+    cfg.manualWeather = null
+    auto = true
+  } else if (editingOutside) {
+    const t = read('outside')
+    if (!inRange(t, -30, 55)) return set('airError', '室外请输入 −30 至 55°C')
+    cfg.manualWeather = {
+      temperature_2m: Math.round(t * 10) / 10,
+      time: Date.now() / 1000,
+    }
   }
+  cfg.indoor = Math.round(indoor * 10) / 10
+  editingOutside = false
   save()
   weather()
   $('climate').close()
+  if (auto) refresh()
+}
+$('air').onsubmit = (e) => {
+  e.preventDefault()
+  saveAir(false)
 }
 function weather() {
   const reading = currentWeather()
@@ -154,7 +200,8 @@ function weather() {
           ? (failed ? '缓存' : reading.source || 'Open-Meteo') + ' · ' + time
           : '暂时无法获取',
   )
-  set('syncText', manual ? '恢复自动' : failed ? '重新获取' : '刷新气温')
+  if (!editingOutside) $('outside').value = reading?.temperature_2m ?? ''
+  airLabels()
   if (page === 'tire') tire()
 }
 async function refresh() {
@@ -197,14 +244,7 @@ async function refresh() {
     weather()
   }
 }
-$('sync').onclick = () => {
-  cfg.manualWeather = null
-  save()
-  set('airError', '')
-  weather()
-  refresh()
-  $('climate').close()
-}
+$('sync').onclick = () => saveAir(true)
 function resumeWeather() {
   weather()
   if (!fresh(cfg.manualWeather)) refresh()
@@ -253,9 +293,12 @@ function tire() {
     widths,
     impact,
   } = target(cfg)
+  const reading = currentWeather()
   const { values, error } = invalid
     ? { error: invalid }
-    : pressures(ref, cfg.low, cfg.high)
+    : reading
+      ? pressures(ref, cfg.indoor, reading.temperature_2m, cfg.low, cfg.high)
+      : { error: pending ? '正在获取上海气温…' : '点此填写室外气温 ›' }
   const widthLabel =
     widths && widths[0] !== widths[1] ? widths.join('/') : cfg.width
   set(
@@ -287,7 +330,7 @@ function tire() {
   )
   show('splitInfo', !!values)
   if (values) {
-    const gap = values[1] - values[0]
+    const gap = Math.round((values[1] - values[0]) * 10) / 10
     set(
       'gap',
       gap
@@ -313,11 +356,13 @@ function tire() {
         $('pressureSteps').tBodies[0].rows[j].cells[i + 1].textContent =
           (j === 2 ? '+' : '') + w[key].toFixed(key === 'psi' ? 0 : 1)
       }
+      $('pressureSteps').tBodies[0].rows[4].cells[i + 1].textContent = values[i]
     }
   }
-  $('front')
-    .closest('.split')
-    .classList.toggle('long', !!values?.some((v) => v >= 100))
+  const dial = $('front').closest('.split')
+  const length = values ? Math.max(...values.map((v) => String(v).length)) : 0
+  dial.classList.toggle('long', length >= 4)
+  dial.classList.toggle('wide', length >= 5)
   for (const [i, id] of ['front', 'rear'].entries()) {
     const n = values?.[i],
       el = $(id)
@@ -329,15 +374,13 @@ function tire() {
     )
     if (changed) flash(el)
   }
-  const reading = currentWeather()
   set(
     'summary',
-    error ||
-      (reading
-        ? '室外 ' + reading.temperature_2m + '°C · 胎温接近气温时测量'
-        : '室外打气 · 胎温接近气温时测量'),
+    error || `室内 ${cfg.indoor}°C → 室外 ${reading.temperature_2m}°C  ›`,
   )
-  $('summary').classList.toggle('warn', !!error)
+  $('summary').classList.toggle('warn', !!error && (!!reading || !pending))
+  $('summary').onclick =
+    error && (reading || invalid) ? () => edit(true) : editAir
   set(
     'limitInfo',
     cfg.low === null || cfg.high === null
@@ -734,12 +777,12 @@ if ('serviceWorker' in navigator) {
       set('offline', '新版已就绪 · 点此刷新')
       $('offline').href = './'
     })
-  set('offline', 'SL8 Lab · v8 · 检查更新')
+  set('offline', 'SL8 Lab · v9 · 检查更新')
   navigator.serviceWorker
     .register('./sw.js', { scope: './', updateViaCache: 'none' })
     .then(() => navigator.serviceWorker.ready)
     .then(() => {
-      if (!changed) set('offline', 'SL8 Lab · v8 · 已缓存，可离线计算')
+      if (!changed) set('offline', 'SL8 Lab · v9 · 已缓存，可离线计算')
     })
-    .catch(() => set('offline', 'SL8 Lab · v8 · 未能缓存，点击重试'))
-} else set('offline', 'SL8 Lab · v8 · 在线版')
+    .catch(() => set('offline', 'SL8 Lab · v9 · 未能缓存，点击重试'))
+} else set('offline', 'SL8 Lab · v9 · 在线版')
