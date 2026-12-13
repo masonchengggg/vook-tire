@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#f4f4f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121312" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Vook Ride">
-<title>Vook Ride · 胎压与齿比</title>
+<meta name="apple-mobile-web-app-title" content="SL8 Lab">
+<title>SL8 Lab · 胎压与齿比</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="mark.svg">
@@ -23,23 +23,29 @@
 <symbol id="reload" viewBox="0 0 24 24"><path d="M21 11a9 9 0 1 0-2 7M21 4v7h-7"/></symbol>
 </defs></svg>
 <header>
- <div class="brand"><svg viewBox="0 0 386 283" aria-hidden="true"><path fill="currentColor" stroke="none" d="M0 0h91l47 171 106-171h54L124 283H79zM159 283L334 0h52L212 283z"/></svg>VOOK <i>Ride</i></div>
+ <div class="brand"><svg viewBox="0 0 30 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M8 2h6L7 22H1zM16 2h6l-7 20H9zM24 2h6l-7 20h-6z"/></svg>SL8 LAB</div>
  <button id="weather" aria-label="上海天气与气温设置"><svg><use href="#cloud"/></svg>上海 <b id="temp">···</b></button>
  <button id="settings" aria-label="车辆设置"><svg><use href="#tune"/></svg></button>
 </header>
 <main>
 <p hidden id="storageWarning" class="note">无法本地保存，关闭后设置可能丢失。</p>
 <section id="tire">
- <div class="hero">
-  <div class="photo"><img alt="香槟色 S-Works Tarmac SL8" src="sl8.png" width="1122" height="1402" fetchpriority="high"></div>
-  <div class="eyebrow"><h1 id="psiTitle">打气筒读数</h1><button class="link" id="editBase">车辆参数 ›</button></div>
+ <div class="hero poster">
+  <div class="eyebrow"><h1>室外目标胎压</h1><button class="link" id="editBase" aria-label="车辆参数">S-WORKS / SL8 ›</button></div>
   <div class="split" aria-live="polite">
-    <div>前轮<strong><span id="front">—</span><small>psi</small></strong></div>
-    <div>后轮<strong><span id="rear">—</span><small>psi</small></strong></div>
+    <div><div class="ticks" aria-hidden="true"></div>前轮<strong id="front">—</strong><small>PSI</small></div>
+    <div><div class="ticks" aria-hidden="true"></div>后轮<strong id="rear">—</strong><small>PSI</small></div>
   </div>
-
   <div class="summary" id="summary"></div>
  </div>
+ <details id="convert"><summary>室内打气换算</summary>
+   <div class="grid" id="air">
+    <label>打气处温度<span class="box"><input id="room" inputmode="decimal" aria-label="打气处温度">°C</span></label>
+    <label>骑行气温<span class="box"><input id="outside" inputmode="text" placeholder="输入" aria-label="骑行气温">°C</span></label>
+   </div>
+   <p id="adjust" aria-live="polite"></p>
+   <div class="line foot"><span id="last"></span><button class="link" id="sync"><svg><use href="#reload"/></svg><span id="syncText">刷新气温</span></button></div>
+ </details>
  <button class="note" id="limitInfo"></button>
  <div class="panel" id="profile">
   <div class="line"><h2>骑行条件</h2><button class="link" id="editMass"></button></div>
@@ -49,22 +55,7 @@
   </div>
   <p id="loadInfo"></p>
  </div>
- <div class="panel">
-  <div class="line"><h2>打气环境</h2><div class="switch" id="where"><button data-value="in">室内</button><button data-value="out">室外</button></div></div>
-  <div class="grid" id="air">
-   <label id="roomField">室内温度<span class="box"><input id="room" inputmode="decimal" aria-label="室内温度">°C</span></label>
-   <label>骑行气温<span class="box"><input id="outside" inputmode="text" placeholder="输入" aria-label="骑行气温">°C</span></label>
-  </div>
-  <div class="line foot"><span id="last"></span><button class="link" id="sync"><svg><use href="#reload"/></svg><span id="syncText">获取上海气温</span></button></div>
- </div>
- <div class="panel">
-  <div class="line"><h2>现在的表压</h2><button class="link" id="clear">清空</button></div>
-  <div class="grid">
-   <label>前轮<span class="box"><input id="nowF" placeholder="选填" inputmode="decimal">psi</span></label>
-   <label>后轮<span class="box"><input id="nowR" placeholder="选填" inputmode="decimal">psi</span></label>
-  </div>
-  <p id="adjust" aria-live="polite"></p>
- </div>
+
  <details class="panel"><summary>如何兼顾舒适和防夹胎？</summary>
   <p>按人、车和装备总重分配前后轮载荷。用<a href="https://www.renehersecycles.com/wp-content/uploads/2015/03/BQTireDrop.pdf">Berto 15% 下沉量图</a>按实测胎宽和单轮重量插值，向上取整。仅作有钩轮圈、开口胎加内胎的起点，未经特定 TPU 实测。</p><p>舒适模式以图表值为起点。平整柏油加 1 psi，一般铺装巡航加 1 psi，高速训练加 2 psi，坑洼至少加 2 psi。以上是应用经验修正。雨天和粗糙路面不额外降压。</p>
   <p>先让轮胎在打气环境中冷却至室温。按绝对压力和开尔文温度折算，假定体积与气压不变，结果向上取到 0.1 psi。室外打气无需温差补偿。</p>
@@ -73,10 +64,11 @@
  </details>
 </section>
 <section id="gear" hidden>
- <div class="hero gear">
+ <div class="hero gear poster">
+  <div id="rotor" aria-hidden="true"></div>
   <div class="eyebrow"><h1>推荐档位</h1><button id="drive" class="link"></button></div>
   <div id="choice" aria-live="polite"></div>
-  <div id="cass" aria-hidden="true"></div>
+
   <div class="summary" id="alt"></div>
  </div>
  <div class="panel">
@@ -84,6 +76,7 @@
     <label>目标踏频 · rpm<span class="step"><button aria-label="减少踏频" data-step="-1" data-id="rpm">−</button><input id="rpm" aria-label="目标踏频" inputmode="numeric"><button aria-label="增加踏频" data-step="1" data-id="rpm">+</button></span></label>
     <label>目标时速 · km/h<span class="step"><button aria-label="降低时速" data-step="-0.5" data-id="speed">−</button><input id="speed" aria-label="目标时速" inputmode="decimal"><button aria-label="提高时速" data-step="0.5" data-id="speed">+</button></span></label>
   </div>
+ <input id="scrub" aria-label="滑动调整目标时速" type="range" min="1" max="100" step="0.5">
  </div>
  <div class="panel" id="analysisPanel">
    <div class="line"><h2>功率与坡度</h2><button class="link" id="gearWeight"></button></div>
@@ -98,14 +91,14 @@
    </details>
    <details><summary>平路换档表 · 10–50 km/h</summary>
     <table id="guide"></table>
-    <p>加速时只切一次大盘（↔），减少反复换盘。单点推荐按踏频误差选档，两者可能不同。</p>
+    <p>与推荐档位使用同一规则。↔ 表示换盘，表中仅列出档位变化点。</p>
    </details>
  </div>
  <div class="panel chart">
   <div class="line"><h2 id="tableTitle">各档时速</h2><div class="switch" id="view"><button data-value="kmh">时速</button><button data-value="cadence">踏频</button></div></div>
   <p id="caption"></p>
   <table id="matrix"></table>
-  <p>实色为推荐档。斜线表示交叉链，双盘时排除大盘配最大两片、小盘配最小两片，再选最接近目标踏频的组合。</p>
+  <p>✓ 推荐　↗ 链线偏斜　× 极端交叉链。按飞轮位置估算，双盘低速优先小盘、高速优先大盘，再匹配踏频。单盘按踏频选档。</p>
  </div>
 </section>
 <footer id="offline"></footer>
@@ -118,6 +111,7 @@
  <form id="form">
   <div class="line"><h2 id="prefTitle">车辆设置</h2><button type="button" class="link" id="cancel">取消</button></div>
   <section id="tirePrefs">
+  <div class="photo"><img alt="香槟色 S-Works Tarmac SL8" src="sl8.png" width="1122" height="1402" loading="lazy"></div>
    <h3>S-Works Tarmac SL8</h3>
    <p>GP5000 30C · TPU 内胎 · 21 mm 有钩圈。以下是可修改的估算初值，首次请按实车核对。</p>
    <div class="grid">
@@ -135,7 +129,7 @@
   <section id="gearPrefs">
    <label>牙盘<select id="rings"><option>50/34</option><option>52/36</option><option>53/39</option><option>46/30</option><option>52/42</option><option value="50">单盘 50T</option><option value="other">自填单盘或双盘</option></select></label>
    <label id="ringField">牙盘齿数<span class="box"><input type="text" id="ringText" placeholder="如 42 或 52/36"></span></label>
-   <label>飞轮<select id="cogs"><option value="34">11–34T · Shimano 12 速</option><option value="30">11–30T · Shimano 12 速</option><option value="45">11–45T · Vook 13 速</option><option value="other">自填 7–14 速</option></select></label>
+   <label>飞轮<select id="cogs"><option value="34">11–34T · Shimano 12 速</option><option value="30">11–30T · Shimano 12 速</option><option value="45">11–45T · 13 速</option><option value="other">自填 7–14 速</option></select></label>
    <label id="cogField">从小到大，逗号分隔<span class="box"><input type="text" id="cogText" placeholder="如 11,12,13,15,17,19,21"></span></label>
    <label>滚动周长<span class="box"><input id="mm" inputmode="numeric" required>mm</span></label>
    <p>默认 2143 mm，按 700 × 30C 估算。可替换为坐上车后车轮滚动一圈的实测距离。</p>

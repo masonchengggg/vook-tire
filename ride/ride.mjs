@@ -34,7 +34,7 @@ const cfg = {
   low: null,
   high: null,
   room: 20,
-  where: 'in',
+
   rings: '50/34',
   cogs: '34',
   mm: 2143,
@@ -63,6 +63,7 @@ for (const k of ['room', 'rpm', 'speed', 'grade', 'effort', 'surface', 'pace'])
 for (const id of ['surface', 'pace'])
   $(id).onchange = () => {
     cfg[id] = $(id).value
+    replay('tire')
     save()
     render()
   }
@@ -83,7 +84,7 @@ function switcher(id) {
     }
   }
 }
-switcher('where')
+
 switcher('view')
 function render() {
   show('tire', page === 'tire')
@@ -96,19 +97,30 @@ function render() {
 function go(name) {
   page = name
   render()
+  replay(name)
   window.scrollTo(0, 0)
 }
 $('toTire').onclick = () => go('tire')
 $('toGear').onclick = () => go('gear')
 $('weather').onclick = () => {
   go('tire')
+  $('convert').open = true
   $('air').scrollIntoView({ block: 'center' })
   if (!manual) refresh()
   $('outside').focus({ preventScroll: true })
 }
 function weather() {
   const ready = fresh(cfg.weather)
-  set('temp', ready ? cfg.weather.temperature_2m + '°' : pending ? '···' : '—')
+  set(
+    'temp',
+    manual
+      ? '手动'
+      : ready
+        ? cfg.weather.temperature_2m + '°'
+        : pending
+          ? '···'
+          : '—',
+  )
   if (!manual) $('outside').value = ready ? cfg.weather.temperature_2m : ''
   const time = ready
     ? new Date(cfg.weather.time * 1000).toLocaleTimeString('zh-CN', {
@@ -208,24 +220,26 @@ window.addEventListener('online', () => {
   if (!manual) refresh()
 })
 function tire() {
-  const indoor = cfg.where === 'in',
-    road = num('outside'),
-    pump = indoor ? num('room') : road
-  show('roomField', indoor)
-  $('air').classList.toggle('single', !indoor)
+  const road = num('outside'),
+    pump = num('room')
   const { ref, error: invalid, loads, mass, pad } = target(cfg)
-  const offline = !manual && !Number.isFinite(road)
   const { values, error } = invalid
     ? { error: invalid }
-    : pressures(
-        ref,
-        offline ? 20 : pump,
-        offline ? 20 : road,
-        cfg.low,
-        cfg.high,
-      )
-  const visible = offline && indoor ? null : values
-  set('psiTitle', indoor && !offline ? '室内打气参考' : '室外冷胎参考')
+    : pressures(ref, 20, 20, cfg.low, cfg.high)
+  const converted = invalid
+    ? { error: invalid }
+    : pressures(ref, pump, road, cfg.low, cfg.high)
+  set(
+    'adjust',
+    converted.error ||
+      '室内打到前 ' +
+        converted.values[0] +
+        ' / 后 ' +
+        converted.values[1] +
+        ' psi，降温或升温至室外 ' +
+        road +
+        '°C 后达到目标。',
+  )
   set(
     'editMass',
     mass ? mass.toFixed(1) + ' kg · ' + cfg.width + ' mm ›' : '检查重量 ›',
@@ -242,19 +256,21 @@ function tire() {
           ' psi'
       : '请检查参数',
   )
-  set('editBase', '车辆参数 ›')
   $('front')
     .closest('.split')
     .classList.toggle('long', !!values?.some((v) => v >= 100))
-  set('front', values?.[0] ?? '—')
-  set('rear', values?.[1] ?? '—')
-  set(
-    'summary',
-    error ||
-      (offline
-        ? '未做温差换算 · 可手填气温'
-        : '室外 ' + road + '°C　冷胎前 ' + ref[0] + ' / 后 ' + ref[1] + ' psi'),
-  )
+  for (const [i, id] of ['front', 'rear'].entries()) {
+    const n = values?.[i],
+      el = $(id)
+    const changed = el.textContent !== String(n ?? '—')
+    set(id, n ?? '—')
+    el.parentElement.style.setProperty(
+      '--reading',
+      ((n || 0) / 140) * 274 + 'deg',
+    )
+    if (changed) flash(el)
+  }
+  set('summary', error || '骑行前，轮胎与室外同温时测量')
   $('summary').classList.toggle('warn', !!error)
   set(
     'limitInfo',
@@ -262,39 +278,12 @@ function tire() {
       ? '模型估算 · 请核对胎宽、重量和器材限压 ›'
       : '限压 ' + cfg.low + '–' + cfg.high + ' psi · 请预留升温余量 ›',
   )
-  const messages = []
-  for (const [i, id] of ['nowF', 'nowR'].entries()) {
-    const n = optional(id)
-    if (n === null) continue
-    const name = i ? '后轮' : '前轮'
-    const d = visible ? Math.round((values[i] - n) * 10) / 10 : 0
-    messages.push(
-      name +
-        (!inRange(n, 0, 180)
-          ? '读数无效'
-          : cfg.high !== null && n > cfg.high
-            ? '超上限，勿骑行'
-            : cfg.low !== null && n < cfg.low
-              ? '低于下限，检查漏气'
-              : !visible
-                ? '暂无法比较'
-                : Math.abs(d) < 0.5
-                  ? '接近目标'
-                  : d > 0
-                    ? '补 ' + d + ' psi'
-                    : '高 ' + -d + ' psi'),
-    )
-  }
-  set(
-    'adjust',
-    messages.join('  ·  ') || '输入打气地点的冷胎读数，查看与目标的差值。',
-  )
 }
-$('clear').onclick = () => {
-  $('nowF').value = $('nowR').value = ''
-  tire()
+$('scrub').oninput = () => {
+  $('speed').value = $('scrub').value
+  $('speed').oninput()
 }
-for (const key of ['room', 'rpm', 'speed', 'nowF', 'nowR', 'grade', 'effort']) {
+for (const key of ['room', 'rpm', 'speed', 'grade', 'effort']) {
   $(key).oninput = () => {
     const bounds = {
       grade: [0, 25],
@@ -335,15 +324,23 @@ function gear() {
   show('analysisPanel', !!result)
   if (!result) {
     set('choice', '踏频 40–150 rpm，时速 1–100 km/h')
-    for (const id of ['cass', 'alt', 'matrix', 'caption']) set(id, '')
+    for (const id of ['rotor', 'alt', 'matrix', 'caption']) set(id, '')
     return
   }
+  $('scrub').value = speed
   const { best: g, next, rows } = result
   const label = (g) => g.front + ' × ' + g.rear
+  const prev = $('choice').dataset.gear
   $('choice').innerHTML =
     '<strong>' +
-    label(g) +
-    '<small>T</small></strong><span>' +
+    g.front +
+    ' <em>×</em> ' +
+    g.rear +
+    '</strong><div>' +
+    (rings.length === 1 ? '单盘' : g.front === rings[0] ? '大盘' : '小盘') +
+    ' · 飞轮从小数第 ' +
+    g.position +
+    ' 片</div><span>' +
     speed +
     ' km/h 时 <b>' +
     g.cadence.toFixed(1) +
@@ -352,18 +349,11 @@ function gear() {
     ' rpm 时 <b>' +
     g.kmh.toFixed(1) +
     ' km/h</b></span>'
-  $('cass').innerHTML = cogs
-    .map(
-      (c) =>
-        '<div class="' +
-        (c === g.rear ? 'hot' : '') +
-        '"><i style="height:' +
-        Math.round(c * 1.35) +
-        'px"></i>' +
-        c +
-        '</div>',
-    )
-    .join('')
+  if (prev !== label(g) || !$('rotor').firstChild) {
+    $('choice').dataset.gear = label(g)
+    rotor(g.rear)
+    flash($('choice').firstChild)
+  }
   set(
     'alt',
     (Math.abs(g.cadence - rpm) > 10 ? '偏离目标较多 · ' : '') +
@@ -414,12 +404,7 @@ function gear() {
     guide =
       '<thead><tr><th>km/h</th><th>W</th><th>档位</th><th>rpm</th></tr></thead><tbody>'
   for (let v = 10; v <= 50; v++) {
-    const preferred =
-      rings.length === 1 || v >= rows[3][1].kmh ? rings[0] : rings[1]
-    const gear = gears(rings, cogs, cfg.mm, rpm, v)
-      .rows.flat()
-      .filter((g) => !g.cross && g.front === preferred)
-      .sort((a, b) => Math.abs(a.cadence - rpm) - Math.abs(b.cadence - rpm))[0]
+    const gear = at(v)
     if (previous && label(previous) === label(gear)) continue
     const change = previous && gear.front !== previous.front
     guide +=
@@ -473,7 +458,7 @@ function gear() {
                 (v === g ? 'best' : v.cross ? 'cross' : '') +
                 '">' +
                 v[cfg.view].toFixed(1) +
-                (v === g ? ' ✓' : '') +
+                (v === g ? ' ✓' : v.cross ? ' ×' : !v.preferred ? ' ↗' : '') +
                 '</td>',
             )
             .join('') +
@@ -548,12 +533,105 @@ $('form').onsubmit = (e) => {
   render()
   $('prefs').close()
 }
+// Finite motion. These graphics stay still between interactions.
+function flash(node) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  node.animate(
+    [
+      { opacity: 0.55, transform: 'translateY(6px)' },
+      { opacity: 1, transform: 'translateY(0)' },
+    ],
+    { duration: 280, easing: 'ease-out' },
+  )
+}
+function replay(id) {
+  const poster = $(id).querySelector('.poster')
+  poster.classList.remove('play')
+  void poster.offsetWidth
+  poster.classList.add('play')
+}
+function rotor(count) {
+  const paths = Array.from({ length: 5 }, (_, i) => {
+    const teeth = i === 2 ? count : Math.max(10, count + (2 - i) * 4),
+      r = 98 - i * 12.5
+    let d = ''
+    for (let j = 0; j < teeth; j++) {
+      for (const [offset, scale] of [
+        [0, 0.92],
+        [0.14, 0.93],
+        [0.26, 1],
+        [0.63, 1],
+        [0.74, 0.93],
+        [0.87, 0.92],
+      ]) {
+        const a = ((j + offset) * Math.PI * 2) / teeth
+        d +=
+          (d ? 'L' : 'M') +
+          (Math.cos(a) * r * scale).toFixed(2) +
+          ' ' +
+          (Math.sin(a) * r * scale).toFixed(2)
+      }
+    }
+    let holes = ''
+    for (let k = 0; k < 10; k++)
+      holes +=
+        '<circle transform="rotate(' +
+        k * 36 +
+        ')" cx="' +
+        r * 0.79 +
+        '" cy="0" r="' +
+        r * 0.047 +
+        '" fill="#0c0c0d"/>'
+    return (
+      '<path d="' +
+      d +
+      'Z" fill="url(#' +
+      (i === 2 ? 'rose' : 'steel') +
+      ')" stroke="#ffe0bd" stroke-width=".45"/>' +
+      holes +
+      '<circle r="' +
+      r * 0.72 +
+      '" fill="#121318"/>'
+    )
+  }).join('')
+  $('rotor').innerHTML =
+    '<svg viewBox="-101 -101 202 202"><defs><linearGradient id="steel" x2="0.8" y2="1"><stop stop-color="#b6a9a0"/><stop offset=".25" stop-color="#1b1b20"/><stop offset=".48" stop-color="#aaa4a0"/><stop offset=".65" stop-color="#141316"/><stop offset="1" stop-color="#686565"/></linearGradient><linearGradient id="rose" x2=".7" y2="1"><stop stop-color="#fff5df"/><stop offset=".34" stop-color="#cf6a32"/><stop offset=".65" stop-color="#fff0d6"/><stop offset="1" stop-color="#ffac85"/></linearGradient></defs>' +
+    paths +
+    '<circle r="30" stroke="#958573"/><circle r="26" stroke="#ffb988"/><circle r="21" stroke="#46484c"/></svg>'
+}
+for (const poster of document.querySelectorAll('.poster')) {
+  let paths = ''
+  for (let i = 0; i < 38; i++) {
+    const u = i / 37
+    paths +=
+      '<path d="M-5 ' +
+      (109 + u * 164) +
+      ' C125 ' +
+      (0 + 285 * u) +
+      ' 275 ' +
+      (360 - u * 140) +
+      ' 410 ' +
+      (-50 + 150 * u) +
+      '" />'
+  }
+  poster.insertAdjacentHTML(
+    'afterbegin',
+    '<svg aria-hidden="true" class="flow" viewBox="0 0 400 257" preserveAspectRatio="none">' +
+      paths +
+      '</svg>',
+  )
+  poster.onclick = (e) => {
+    if (!e.target.closest('button')) replay(page)
+  }
+}
+replay('tire')
+
 render()
 refresh()
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker
     .register('./sw.js', { scope: './', updateViaCache: 'none' })
     .then(() => navigator.serviceWorker.ready)
-    .then(() => set('offline', 'Vook Ride · 已缓存，可离线计算'))
+    .then(() => set('offline', 'SL8 Lab · 已缓存，可离线计算'))
     .catch(() => set('offline', '未能缓存，请联网重新打开'))
 }

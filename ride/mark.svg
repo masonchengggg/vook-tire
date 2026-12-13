@@ -1,1 +1,14 @@
-<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg"><rect width="512" height="512" fill="#ff5825"/><path fill="#161715" d="M69 121h91l47 171 106-171h54L193 404h-45zM228 404l175-283h52L281 404z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="t" x1="0" x2=".28" y1="0" y2="1"><stop stop-color="#fff5df"/><stop offset=".37" stop-color="#eaa982"/><stop offset=".5" stop-color="#fff0d6"/><stop offset=".7" stop-color="#feb381"/><stop offset="1" stop-color="#c26740"/></linearGradient>
+ <radialGradient id="bg" cx=".9" cy="0" r=".98"><stop stop-color="#78422f"/><stop offset=".5" stop-color="#211e21"/><stop offset="1" stop-color="#090b0e"/></radialGradient>
+ <path id="line" d="M-20 435Q281 185 550 178" stroke="#fdbc8d" stroke-width="1" fill="none"/>
+ <g id="lines"><use href="#line"/><use href="#line" y="7"/><use href="#line" y="14"/><use href="#line" y="21"/><use href="#line" y="28"/></g>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<g opacity=".22" transform="rotate(-16 256 256)"><use href="#lines"/><use href="#lines" y="35"/><use href="#lines" y="70"/><use href="#lines" y="105"/></g>
+<g transform="translate(256 256) skewX(-17) translate(-256 -256)" fill="url(#t)" fill-rule="evenodd">
+<path d="M100 168H205V207H122V237H183L203 258V320L180 344H76V306H160V274H99L79 253V191Z"/>
+<path d="M217 168H262V304H323V344H217Z"/>
+<path d="M305 191L328 168H415L437 190V238L420 254L437 271V322L415 344H334V302H305V271L322 254L305 238ZM348 206V237H394V206ZM348 274V306H394V274Z"/>
+</g></svg>

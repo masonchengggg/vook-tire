@@ -723,3 +723,262 @@ dialog .grid {
 #guide td {
   width: auto;
 }
+.brand {
+  font-weight: 950;
+  letter-spacing: -0.05em;
+}
+.brand svg {
+  color: #d47242;
+}
+.poster,
+#gear .poster {
+  background:
+    radial-gradient(ellipse at 99% 0%, #884628 0, transparent 58%),
+    linear-gradient(111deg, #17171a, #07080b 45%, #151519);
+  color: #fff;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+#tire .poster {
+  border-radius: 24px 24px 0 0;
+}
+.poster h1:before {
+  display: none;
+}
+.poster .link {
+  color: #ffe0bf;
+  letter-spacing: 1px;
+  font-style: italic;
+  font-size: 13px;
+  font-weight: 650;
+}
+.poster .flow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: #fcab73;
+  stroke-width: 0.7;
+  opacity: 0.5;
+  mask-image: linear-gradient(105deg, #000 0%, #0002 45%, #0004 75%, #000);
+  z-index: -1;
+}
+.poster .split {
+  gap: 3px;
+  margin: 0 -10px 0;
+}
+.split > div {
+  isolation: isolate;
+  color: #ffe4cd;
+  position: relative;
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font-size: 14px;
+  padding-top: 6%;
+  background: radial-gradient(ellipse, #0e0e10 27%, transparent 69%);
+}
+.split > div + div {
+  border: none;
+}
+.split strong {
+  color: #fff;
+  font-size: clamp(44px, 15vw, 80px);
+  font-stretch: condensed;
+  font-weight: 950;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  margin-right: 4px;
+  line-height: 1.04;
+}
+.split small {
+  color: #ffc49e;
+  font:
+    700 12px ui-monospace,
+    monospace;
+  letter-spacing: 2px;
+  margin-top: 3px;
+}
+.ticks,
+.ticks:before,
+.ticks:after {
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.ticks {
+  transform: rotate(-137deg);
+  mask-image: conic-gradient(black 274deg, transparent 274deg);
+}
+.ticks:before,
+.ticks:after {
+  content: '';
+  inset: 0;
+  background: conic-gradient(
+    #ff6126,
+    #ffe1b6 var(--reading),
+    #ffffff33 var(--reading)
+  );
+  mask-image: radial-gradient(transparent 68.5%, #000 69%);
+}
+.ticks:after {
+  inset: 4%;
+  mask-image:
+    repeating-conic-gradient(#000 0deg 1.65deg, transparent 1.65deg 3.914deg),
+    radial-gradient(transparent 58%, black 59%);
+  mask-composite: intersect;
+}
+.poster #summary {
+  border: 0;
+  font-weight: 450;
+  color: #eee;
+  padding: 2px 0 16px;
+}
+.poster #summary.warn {
+  color: #ffc292;
+}
+#convert {
+  background: var(--card);
+  padding: 14px 18px;
+  border-radius: 0 0 21px 21px;
+}
+#convert summary {
+  font-weight: 530;
+  cursor: pointer;
+}
+#convert .foot {
+  gap: 3px;
+}
+.photo {
+  margin: 8px 0;
+  overflow: hidden;
+  border-radius: 14px;
+}
+#choice {
+  text-align: left;
+  gap: 4px 0;
+  margin-top: 0;
+}
+#choice > div {
+  grid-column: span 2;
+  font-size: 14px;
+  color: #ffe0bf;
+  margin: 0 0 15px;
+}
+#choice strong {
+  font-size: clamp(42px, 14vw, 64px);
+  font-style: italic;
+  letter-spacing: -0.02em;
+  font-weight: 900;
+}
+#choice em {
+  font-size: 0.64em;
+  vertical-align: 10%;
+  color: #ffb882;
+}
+#choice span {
+  padding: 10px 0;
+  font-weight: 450;
+}
+#choice span + span {
+  padding-left: 15px;
+}
+#choice span b {
+  font-size: 21px;
+}
+#rotor {
+  position: absolute;
+  right: -5%;
+  width: 47%;
+  top: 5px;
+  max-width: 200px;
+  z-index: -1;
+  transform: rotate(-17deg) scaleX(0.85);
+  mask-image: linear-gradient(90deg, transparent, #000 28%);
+}
+#rotor svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+#rotor svg circle[fill] {
+  stroke: none;
+}
+#gear .poster #drive {
+  font-size: 13px;
+  letter-spacing: 0;
+  background: #131015db;
+  padding: 0 12px;
+  min-height: 33px;
+  border-radius: 16px;
+}
+#scrub {
+  display: block;
+  accent-color: var(--accent);
+  height: 34px;
+  margin: 6px auto -6px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .poster.play .flow {
+    animation: wind 1.25s ease-out;
+  }
+  .poster.play .ticks {
+    animation: dial 1s cubic-bezier(0.16, 0.76, 0.19, 1) both;
+  }
+  .poster.play .split > div + div .ticks {
+    animation-delay: 0.11s;
+  }
+  #rotor svg {
+    animation: turn 1.1s cubic-bezier(0.12, 0.79, 0.19, 1);
+  }
+  .poster.play #rotor svg {
+    animation-name: turnAgain;
+  }
+  .poster.play:after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      114deg,
+      transparent 37%,
+      #ffe6c82b 52%,
+      transparent 59%
+    );
+    animation: sheen 1.05s ease-out both;
+  }
+}
+@keyframes dial {
+  from {
+    transform: rotate(-235deg) scale(0.8);
+    opacity: 0;
+  }
+}
+@keyframes wind {
+  from {
+    transform: translateY(-28px) skewY(-16deg);
+    opacity: 0;
+  }
+}
+@keyframes turn {
+  from {
+    transform: rotate(-128deg);
+  }
+}
+@keyframes turnAgain {
+  from {
+    transform: rotate(-140deg);
+  }
+}
+@keyframes sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}

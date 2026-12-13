@@ -1,5 +1,5 @@
 const prefix = 'vook-ride-'
-const version = prefix + '2'
+const version = prefix + '3'
 const files = [
   './',
   './index.html',

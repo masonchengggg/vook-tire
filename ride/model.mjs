@@ -56,17 +56,32 @@ export function gears(rings, cogs, mm, rpm, speed) {
     )
   )
     return null
+  // Split overlapping ratios at the geometric mean of the chainrings
+  // divided by the geometric center of the cassette. Use teeth, not a fixed speed.
+  const centerProduct =
+    cogs[Math.floor((cogs.length - 1) / 2)] * cogs[Math.floor(cogs.length / 2)]
+  const ringProduct = rings[0] * rings.at(-1)
   const rows = cogs.map((rear, i) =>
     rings.map((front, j) => {
       const factor = (((mm * 60) / 1e6) * front) / rear
       const cross =
         rings.length === 2 && (j === 0 ? i >= cogs.length - 2 : i < 2)
-      return { front, rear, cross, kmh: rpm * factor, cadence: speed / factor }
+      const upper = front * front * centerProduct >= rear * rear * ringProduct
+      const preferred = !cross && (rings.length === 1 || (j === 0) === upper)
+      return {
+        front,
+        rear,
+        cross,
+        preferred,
+        position: i + 1,
+        kmh: rpm * factor,
+        cadence: speed / factor,
+      }
     }),
   )
   const options = rows
     .flat()
-    .filter((g) => !g.cross)
+    .filter((g) => g.preferred)
     .sort((a, b) => Math.abs(a.cadence - rpm) - Math.abs(b.cadence - rpm))
   return { rows, best: options[0], next: options[1] }
 }
