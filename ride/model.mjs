@@ -34,7 +34,8 @@ export function pressures(ref, indoor, outdoor, low = null, high = null) {
   if (!inRange(indoor, -30, 55) || !inRange(outdoor, -30, 55))
     return { error: '请设置室内和室外温度' }
   const pump = ref.map((p) => atTemp(p, outdoor, indoor))
-  const values = pump.map((p) => Math.round(p * 10) / 10)
+  // Round once at the pump, without first rounding the conversion to tenths.
+  const values = pump.map(Math.round)
   // Check both endpoints, including the outdoor result of rounding the pump reading.
   const all = [
     ...ref,

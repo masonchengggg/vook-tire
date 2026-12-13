@@ -1043,7 +1043,6 @@ dialog .grid {
 #air input {min-width: 0; font-size: 19px}
 #air .box {padding: 0 10px}
 #air .primary {white-space: normal; font-size: 16px}
-.split.wide strong {font-size: clamp(24px, 8vw, 41px)}
 #airError:empty {display: none}
 #climate p {line-height: 1.55}
 #weather {font-variant-numeric: tabular-nums}
