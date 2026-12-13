@@ -718,9 +718,20 @@ replay('tire')
 render()
 refresh()
 if ('serviceWorker' in navigator) {
+  const previous = navigator.serviceWorker.controller
+  let changed = false
+  if (previous)
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      changed = true
+      set('offline', '新版已就绪 · 点此刷新')
+      $('offline').href = './'
+    })
+  set('offline', 'SL8 Lab · v6 · 检查更新')
   navigator.serviceWorker
     .register('./sw.js', { scope: './', updateViaCache: 'none' })
     .then(() => navigator.serviceWorker.ready)
-    .then(() => set('offline', 'SL8 Lab · 已缓存，可离线计算'))
-    .catch(() => set('offline', '未能缓存，请联网重新打开'))
-}
+    .then(() => {
+      if (!changed) set('offline', 'SL8 Lab · v6 · 已缓存，可离线计算')
+    })
+    .catch(() => set('offline', 'SL8 Lab · v6 · 未能缓存，点击重试'))
+} else set('offline', 'SL8 Lab · v6 · 在线版')

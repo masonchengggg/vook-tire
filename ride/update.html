@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SL8 Lab · 检查更新</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font:
+        16px/1.6 system-ui,
+        sans-serif;
+    }
+    body {
+      max-width: 28rem;
+      margin: 10vh auto;
+      padding: 1.3rem;
+    }
+    b {
+      font: italic 950 24px system-ui;
+    }
+    b span {
+      color: #d16e3e;
+    }
+    h1 {
+      font-size: 22px;
+      margin-top: 2em;
+    }
+    button,
+    a {
+      font: inherit;
+      color: inherit;
+      font-weight: 650;
+    }
+    button {
+      color: #191513;
+      background: #f1b58d;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 20px;
+      margin-right: 1em;
+    }
+  </style>
+  <body>
+    <b><span>///</span> SL8 LAB</b>
+    <h1>检查离线版本</h1>
+    <p id="info" role="status">正在核对本机缓存，请保持联网。</p>
+    <p>更新只替换应用文件，保留这台设备的车辆和齿比设置。</p>
+    <button onclick="location.reload()">重新检查</button
+    ><a href="./">返回应用</a>
+    <script>
+      const statusLine = document.querySelector('#info')
+      async function check() {
+        const url = new URL('./ride.mjs', location.href)
+        const worker = await navigator.serviceWorker.register('./sw.js', {
+          scope: './',
+          updateViaCache: 'none',
+        })
+        await worker.update()
+        await navigator.serviceWorker.ready
+        for (let i = 0; i < 60; i++) {
+          const response = await fetch(url, { cache: 'no-store' })
+          if (
+            navigator.serviceWorker.controller &&
+            response.ok &&
+            (await response.text()).includes('SL8 Lab · v6')
+          ) {
+            statusLine.textContent = 'v6 已就绪。返回应用即可查看新版胎压估算。'
+            return
+          }
+          await new Promise((resolve) => setTimeout(resolve, 500))
+        }
+        throw Error()
+      }
+      const timeout = new Promise((_, reject) => setTimeout(reject, 45000))
+      Promise.race([check(), timeout]).catch(
+        () =>
+          (statusLine.textContent =
+            '暂时无法确认 v6 已就绪。请检查网络后重试。'),
+      )
+    </script>
+  </body>
+</html>
