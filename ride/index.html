@@ -31,15 +31,24 @@
 <p hidden id="storageWarning" class="note">无法本地保存，关闭后设置可能丢失。</p>
 <section id="tire">
  <div class="hero">
-  <div class="eyebrow"><h1 id="psiTitle">打气筒读数</h1><button class="link" id="editBase">冷胎基准 ›</button></div>
+  <div class="photo"><img alt="香槟色 S-Works Tarmac SL8" src="sl8.png" width="1122" height="1402" fetchpriority="high"></div>
+  <div class="eyebrow"><h1 id="psiTitle">打气筒读数</h1><button class="link" id="editBase">车辆参数 ›</button></div>
   <div class="split" aria-live="polite">
     <div>前轮<strong><span id="front">—</span><small>psi</small></strong></div>
     <div>后轮<strong><span id="rear">—</span><small>psi</small></strong></div>
   </div>
-  <img src="bike.svg" alt="" class="bike">
+
   <div class="summary" id="summary"></div>
  </div>
  <button class="note" id="limitInfo"></button>
+ <div class="panel" id="profile">
+  <div class="line"><h2>骑行条件</h2><button class="link" id="editMass"></button></div>
+  <div class="grid">
+   <label>路面<select id="surface"><option value="road">一般铺装</option><option value="smooth">平整柏油</option><option value="rough">粗糙铺装</option><option value="wet">湿滑铺装</option><option value="impact">坑洼接缝</option></select></label>
+   <label>骑行偏好<select id="pace"><option value="comfort">舒适</option><option value="normal">日常巡航</option><option value="fast">高速训练</option></select></label>
+  </div>
+  <p id="loadInfo"></p>
+ </div>
  <div class="panel">
   <div class="line"><h2>打气环境</h2><div class="switch" id="where"><button data-value="in">室内</button><button data-value="out">室外</button></div></div>
   <div class="grid" id="air">
@@ -57,10 +66,10 @@
   <p id="adjust" aria-live="polite"></p>
  </div>
  <details class="panel"><summary>如何兼顾舒适和防夹胎？</summary>
-  <p>适用于有钩轮圈、开口胎和 TPU 内胎。基准应来自相同负载、胎宽和路况下已验证的室外冷胎压。换轮组、载重或胎宽后请重新评估。</p>
+  <p>按人、车和装备总重分配前后轮载荷。用<a href="https://www.renehersecycles.com/wp-content/uploads/2015/03/BQTireDrop.pdf">Berto 15% 下沉量图</a>按实测胎宽和单轮重量插值，向上取整。仅作有钩轮圈、开口胎加内胎的起点，未经特定 TPU 实测。</p><p>舒适模式以图表值为起点。平整柏油加 1 psi，一般铺装巡航加 1 psi，高速训练加 2 psi，坑洼至少加 2 psi。以上是应用经验修正。雨天和粗糙路面不额外降压。</p>
   <p>先让轮胎在打气环境中冷却至室温。按绝对压力和开尔文温度折算，假定体积与气压不变，结果向上取到 0.1 psi。室外打气无需温差补偿。</p>
   <p>若平路太颠，先排除打气过量。低压可能夹胎，坑洞前减速避让。气温不等于胎温，暴晒、升温和表误差都需留余量。骑前复测，无法保证不爆胎。</p>
-  <p><a href="https://www.continental-tires.com/tire-knowledge/tire-rim-combinations-etrto-standards/">马牌轮胎与轮圈指南</a> · 气温来自 <a href="https://open-meteo.com/">Open-Meteo</a>，使用上海市中心固定坐标。</p>
+  <p><a href="https://www.continental-tires.com/tire-knowledge/tire-rim-combinations-etrto-standards/">马牌轮胎与轮圈指南</a> · 优先 <a href="https://www.nmc.cn/publish/forecast/ASH/shanghai.html">中央气象台上海站</a>，备用 <a href="https://open-meteo.com/">Open-Meteo</a>，使用上海市中心固定坐标。</p>
  </details>
 </section>
 <section id="gear" hidden>
@@ -75,6 +84,22 @@
     <label>目标踏频 · rpm<span class="step"><button aria-label="减少踏频" data-step="-1" data-id="rpm">−</button><input id="rpm" aria-label="目标踏频" inputmode="numeric"><button aria-label="增加踏频" data-step="1" data-id="rpm">+</button></span></label>
     <label>目标时速 · km/h<span class="step"><button aria-label="降低时速" data-step="-0.5" data-id="speed">−</button><input id="speed" aria-label="目标时速" inputmode="decimal"><button aria-label="提高时速" data-step="0.5" data-id="speed">+</button></span></label>
   </div>
+ </div>
+ <div class="panel" id="analysisPanel">
+   <div class="line"><h2>功率与坡度</h2><button class="link" id="gearWeight"></button></div>
+   <div id="power"></div>
+   <details><summary>爬坡与下坡选档</summary>
+    <div class="grid">
+     <label>坡度绝对值<span class="box"><input id="grade" inputmode="decimal">%</span></label>
+     <label>爬坡功率<span class="box"><input id="effort" inputmode="decimal">W</span></label>
+    </div>
+    <p id="scenarios"></p>
+    <p>上坡按功率反算，下坡按目标时速试算，不建议加速。假设无风、匀速，风阻面积 0.35 m²，传动效率 97%。</p>
+   </details>
+   <details><summary>平路换档表 · 10–50 km/h</summary>
+    <table id="guide"></table>
+    <p>加速时只切一次大盘（↔），减少反复换盘。单点推荐按踏频误差选档，两者可能不同。</p>
+   </details>
  </div>
  <div class="panel chart">
   <div class="line"><h2 id="tableTitle">各档时速</h2><div class="switch" id="view"><button data-value="kmh">时速</button><button data-value="cadence">踏频</button></div></div>
@@ -93,16 +118,25 @@
  <form id="form">
   <div class="line"><h2 id="prefTitle">车辆设置</h2><button type="button" class="link" id="cancel">取消</button></div>
   <section id="tirePrefs">
-   <h3>室外冷胎基准 · psi</h3>
-   <p>使用同一配置下验证过的舒适胎压。别把当前漏气后的表压当成基准。</p>
-   <div class="grid"><label>前轮<span class="box"><input id="baseF" inputmode="decimal" required></span></label><label>后轮<span class="box"><input id="baseR" inputmode="decimal" required></span></label></div>
+   <h3>S-Works Tarmac SL8</h3>
+   <p>GP5000 30C · TPU 内胎 · 21 mm 有钩圈。以下是可修改的估算初值，首次请按实车核对。</p>
+   <div class="grid">
+    <label>骑手净重<span class="box"><input id="rider" inputmode="decimal" required>kg</span></label>
+    <label>整车重量<span class="box"><input id="bike" inputmode="decimal" required>kg</span></label>
+    <label>衣物、水和行李<span class="box"><input id="kit" inputmode="decimal" required>kg</span></label>
+    <label>实测充气胎宽<span class="box"><input id="width" inputmode="decimal" required>mm</span></label>
+   </div>
+   <label>前轮负载比例<span class="box"><input id="balance" inputmode="decimal" required>%</span></label>
+   <p>两轮保持等高，坐上车分别称重。前轮重量除以总重即为前轮比例。未测时暂估 45%。</p>
    <h3>器材限制 · psi</h3>
    <p>按前后轮外胎、轮圈与内胎标注，取最低的上限及最高的下限。未知可留空，留空项不校验。</p>
    <div class="grid"><label>下限<span class="box"><input id="low" inputmode="decimal" placeholder="未设"></span></label><label>上限<span class="box"><input id="high" inputmode="decimal" placeholder="未设"></span></label></div>
   </section>
   <section id="gearPrefs">
-   <label>牙盘<select id="rings"><option>50/34</option><option>52/36</option><option>53/39</option><option>46/30</option><option>52/42</option><option value="50">单盘 50T</option></select></label>
-   <label>飞轮<select id="cogs"><option value="34">11–34T · Shimano 12 速</option><option value="30">11–30T · Shimano 12 速</option><option value="45">11–45T · Vook 13 速</option></select></label>
+   <label>牙盘<select id="rings"><option>50/34</option><option>52/36</option><option>53/39</option><option>46/30</option><option>52/42</option><option value="50">单盘 50T</option><option value="other">自填单盘或双盘</option></select></label>
+   <label id="ringField">牙盘齿数<span class="box"><input type="text" id="ringText" placeholder="如 42 或 52/36"></span></label>
+   <label>飞轮<select id="cogs"><option value="34">11–34T · Shimano 12 速</option><option value="30">11–30T · Shimano 12 速</option><option value="45">11–45T · Vook 13 速</option><option value="other">自填 7–14 速</option></select></label>
+   <label id="cogField">从小到大，逗号分隔<span class="box"><input type="text" id="cogText" placeholder="如 11,12,13,15,17,19,21"></span></label>
    <label>滚动周长<span class="box"><input id="mm" inputmode="numeric" required>mm</span></label>
    <p>默认 2143 mm，按 700 × 30C 估算。可替换为坐上车后车轮滚动一圈的实测距离。</p>
   </section>

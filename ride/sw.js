@@ -1,12 +1,12 @@
 const prefix = 'vook-ride-'
-const version = prefix + '1'
+const version = prefix + '2'
 const files = [
   './',
   './index.html',
   './ride.css',
   './ride.mjs',
   './model.mjs',
-  './bike.svg',
+  './sl8.png',
   './mark.svg',
   './icon-180.png',
   './icon-192.png',

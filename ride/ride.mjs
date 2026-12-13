@@ -1,4 +1,9 @@
 import {
+  target,
+  watts,
+  climbSpeed,
+  stationURL,
+  observation,
   gears,
   cassettes,
   pressures,
@@ -15,8 +20,17 @@ const parse = (str) =>
 const num = (id) => parse($(id).value)
 const optional = (id) => ($(id).value.trim() ? num(id) : null)
 const cfg = {
-  baseF: null,
-  baseR: null,
+  rider: 74,
+  bike: 7.2,
+  kit: 1.5,
+  width: 30,
+  balance: 45,
+  surface: 'road',
+  pace: 'comfort',
+  grade: 5,
+  effort: 180,
+  ringText: '',
+  cogText: '',
   low: null,
   high: null,
   room: 20,
@@ -44,20 +58,15 @@ try {
 } catch {
   show('storageWarning', true)
 }
-// Optional local-only first-launch setup. Never replace a saved reference.
-const preset = location.hash.match(/^#p=(\d{2,3}),(\d{2,3})$/)
-if (preset) {
-  if (
-    cfg.baseF === null &&
-    preset.slice(1).every((p) => inRange(+p, 20, 130))
-  ) {
-    cfg.baseF = +preset[1]
-    cfg.baseR = +preset[2]
+for (const k of ['room', 'rpm', 'speed', 'grade', 'effort', 'surface', 'pace'])
+  $(k).value = cfg[k]
+for (const id of ['surface', 'pace'])
+  $(id).onchange = () => {
+    cfg[id] = $(id).value
     save()
+    render()
   }
-  // Keep the fragment available for Add to Home Screen where supported.
-}
-for (const k of ['room', 'rpm', 'speed']) $(k).value = cfg[k]
+let attempt = 0
 let page = 'tire',
   manual = false,
   request,
@@ -115,7 +124,8 @@ function weather() {
       : pending
         ? '正在获取…'
         : ready
-          ? (failed ? '上次更新 ' : '上海 ') + time
+          ? (failed ? '缓存 ' : (cfg.weather.source || 'Open-Meteo') + ' ') +
+            time
           : '请手动输入气温',
   )
   set('syncText', manual ? '恢复自动' : failed ? '重新获取' : '刷新气温')
@@ -123,26 +133,40 @@ function weather() {
 }
 async function refresh() {
   if (pending) return
+  attempt = Date.now()
   pending = true
   failed = false
   weather()
-  request = new AbortController()
-  const timer = setTimeout(() => request.abort(), 8000)
   try {
-    const res = await fetch(weatherURL, {
-      cache: 'no-store',
-      signal: request.signal,
-      referrerPolicy: 'no-referrer',
-    })
-    if (!res.ok) throw Error()
-    const { current } = await res.json()
-    if (!fresh(current)) throw Error()
-    cfg.weather = current
-    save()
-  } catch {
-    failed = true
+    let lastError
+    for (const url of [
+      stationURL + 'WwcJd',
+      stationURL + 'bwUMl',
+      weatherURL,
+    ]) {
+      request = new AbortController()
+      const timer = setTimeout(() => request.abort(), 3800)
+      try {
+        const res = await fetch(url, {
+          cache: 'no-store',
+          signal: request.signal,
+          referrerPolicy: 'no-referrer',
+        })
+        if (!res.ok) throw Error('http')
+        const json = await res.json()
+        const cur = url === weatherURL ? json.current : observation(json)
+        if (!fresh(cur)) throw Error('stale')
+        cfg.weather = cur
+        save()
+        return
+      } catch (e) {
+        lastError = e
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+    failed = !!lastError
   } finally {
-    clearTimeout(timer)
     pending = false
     weather()
   }
@@ -161,7 +185,9 @@ setInterval(() => {
     weather()
     if (
       !manual &&
-      (!fresh(cfg.weather) || Date.now() / 1000 - cfg.weather.time > 1200)
+      (!fresh(cfg.weather) ||
+        (Date.now() / 1000 - cfg.weather.time > 1200 &&
+          Date.now() - attempt > 900000))
     )
       refresh()
   }
@@ -187,11 +213,36 @@ function tire() {
     pump = indoor ? num('room') : road
   show('roomField', indoor)
   $('air').classList.toggle('single', !indoor)
-  const ref = [cfg.baseF, cfg.baseR],
-    ready = ref.every((v) => v !== null)
-  const { values, error } = pressures(ref, pump, road, cfg.low, cfg.high)
-  set('psiTitle', indoor ? '室内打气读数' : '室外打气读数')
-  set('editBase', ready ? '修改基准 ›' : '设置基准 ›')
+  const { ref, error: invalid, loads, mass, pad } = target(cfg)
+  const offline = !manual && !Number.isFinite(road)
+  const { values, error } = invalid
+    ? { error: invalid }
+    : pressures(
+        ref,
+        offline ? 20 : pump,
+        offline ? 20 : road,
+        cfg.low,
+        cfg.high,
+      )
+  const visible = offline && indoor ? null : values
+  set('psiTitle', indoor && !offline ? '室内打气参考' : '室外冷胎参考')
+  set(
+    'editMass',
+    mass ? mass.toFixed(1) + ' kg · ' + cfg.width + ' mm ›' : '检查重量 ›',
+  )
+  set(
+    'loadInfo',
+    loads
+      ? '前轮负载 ' +
+          loads[0].toFixed(1) +
+          ' kg · 后轮 ' +
+          loads[1].toFixed(1) +
+          ' kg · 修正 +' +
+          pad +
+          ' psi'
+      : '请检查参数',
+  )
+  set('editBase', '车辆参数 ›')
   $('front')
     .closest('.split')
     .classList.toggle('long', !!values?.some((v) => v >= 100))
@@ -199,42 +250,24 @@ function tire() {
   set('rear', values?.[1] ?? '—')
   set(
     'summary',
-    !ready
-      ? '先设置你常用的前后轮冷胎压'
-      : error ||
-          '室外 ' +
-            road +
-            '°C  ·  目标前 ' +
-            ref[0] +
-            ' / 后 ' +
-            ref[1] +
-            ' psi',
+    error ||
+      (offline
+        ? '未做温差换算 · 可手填气温'
+        : '室外 ' + road + '°C　冷胎前 ' + ref[0] + ' / 后 ' + ref[1] + ' psi'),
   )
-  $('summary').classList.toggle('warn', !!error && ready)
-  const missing = [
-    cfg.low === null ? '下限' : '',
-    cfg.high === null ? '上限' : '',
-  ]
-    .filter(Boolean)
-    .join('、')
+  $('summary').classList.toggle('warn', !!error)
   set(
     'limitInfo',
-    !ready
-      ? '设置常用冷胎压与器材限制　›'
-      : missing
-        ? '未设器材' + missing + '，仅供温差换算。去设置 ›'
-        : '设定范围 ' +
-          cfg.low +
-          '–' +
-          cfg.high +
-          ' psi · 请预留日晒和升温余量。',
+    cfg.low === null || cfg.high === null
+      ? '模型估算 · 请核对胎宽、重量和器材限压 ›'
+      : '限压 ' + cfg.low + '–' + cfg.high + ' psi · 请预留升温余量 ›',
   )
   const messages = []
   for (const [i, id] of ['nowF', 'nowR'].entries()) {
     const n = optional(id)
     if (n === null) continue
     const name = i ? '后轮' : '前轮'
-    const d = values ? Math.round((values[i] - n) * 10) / 10 : 0
+    const d = visible ? Math.round((values[i] - n) * 10) / 10 : 0
     messages.push(
       name +
         (!inRange(n, 0, 180)
@@ -243,7 +276,7 @@ function tire() {
             ? '超上限，勿骑行'
             : cfg.low !== null && n < cfg.low
               ? '低于下限，检查漏气'
-              : !values
+              : !visible
                 ? '暂无法比较'
                 : Math.abs(d) < 0.5
                   ? '接近目标'
@@ -261,9 +294,15 @@ $('clear').onclick = () => {
   $('nowF').value = $('nowR').value = ''
   tire()
 }
-for (const key of ['room', 'rpm', 'speed', 'nowF', 'nowR']) {
+for (const key of ['room', 'rpm', 'speed', 'nowF', 'nowR', 'grade', 'effort']) {
   $(key).oninput = () => {
-    const bounds = { room: [-30, 55], rpm: [40, 150], speed: [1, 100] }
+    const bounds = {
+      grade: [0, 25],
+      effort: [40, 1000],
+      room: [-30, 55],
+      rpm: [40, 150],
+      speed: [1, 100],
+    }
     if (bounds[key] && inRange(num(key), ...bounds[key])) {
       cfg[key] = num(key)
       save()
@@ -288,12 +327,12 @@ for (const btn of document.querySelectorAll('[data-step]')) {
   }
 }
 function gear() {
-  const rings = cfg.rings.split('/').map(Number),
-    cogs = cassettes[cfg.cogs]
+  const { rings, cogs } = drive(cfg)
   const speed = num('speed'),
     rpm = num('rpm')
   const result = gears(rings, cogs, cfg.mm, rpm, speed)
-  set('drive', cfg.rings + ' · 11–' + cfg.cogs + 'T ›')
+  set('drive', rings.join('/') + ' · ' + cogs[0] + '–' + cogs.at(-1) + 'T ›')
+  show('analysisPanel', !!result)
   if (!result) {
     set('choice', '踏频 40–150 rpm，时速 1–100 km/h')
     for (const id of ['cass', 'alt', 'matrix', 'caption']) set(id, '')
@@ -304,15 +343,15 @@ function gear() {
   $('choice').innerHTML =
     '<strong>' +
     label(g) +
-    '<small>T</small></strong>' +
+    '<small>T</small></strong><span>' +
     speed +
     ' km/h 时 <b>' +
     g.cadence.toFixed(1) +
-    ' rpm</b>　' +
+    ' rpm</b></span><span>' +
     rpm +
     ' rpm 时 <b>' +
     g.kmh.toFixed(1) +
-    ' km/h</b>'
+    ' km/h</b></span>'
   $('cass').innerHTML = cogs
     .map(
       (c) =>
@@ -334,6 +373,71 @@ function gear() {
       next.cadence.toFixed(1) +
       ' rpm',
   )
+  const mass = cfg.rider + cfg.kit + cfg.bike
+  const at = (v) => gears(rings, cogs, cfg.mm, rpm, v)?.best
+  const grade = num('grade'),
+    power = num('effort')
+  set('gearWeight', mass.toFixed(1) + ' kg ›')
+  $('power').innerHTML =
+    '平路 ' +
+    speed +
+    ' km/h 约 <b>' +
+    watts(speed, 0, mass, cfg.width) +
+    ' W</b>'
+  if (inRange(grade, 0, 25) && inRange(power, 40, 1000)) {
+    const up = climbSpeed(power, grade, mass, cfg.width),
+      climb = at(up)
+    set(
+      'scenarios',
+      climb
+        ? '上坡 ' +
+            up +
+            ' km/h · ' +
+            label(climb) +
+            ' · ' +
+            climb.cadence.toFixed(1) +
+            ' rpm' +
+            (climb.cadence < 60 ? '（偏重）' : '') +
+            '\n下坡 ' +
+            speed +
+            ' km/h · ' +
+            label(g) +
+            ' · ' +
+            g.cadence.toFixed(1) +
+            ' rpm · 约 ' +
+            watts(speed, -grade, mass, cfg.width) +
+            ' W'
+        : '超出计算范围',
+    )
+  } else set('scenarios', '坡度 0–25%，功率 40–1000 W')
+  let previous,
+    guide =
+      '<thead><tr><th>km/h</th><th>W</th><th>档位</th><th>rpm</th></tr></thead><tbody>'
+  for (let v = 10; v <= 50; v++) {
+    const preferred =
+      rings.length === 1 || v >= rows[3][1].kmh ? rings[0] : rings[1]
+    const gear = gears(rings, cogs, cfg.mm, rpm, v)
+      .rows.flat()
+      .filter((g) => !g.cross && g.front === preferred)
+      .sort((a, b) => Math.abs(a.cadence - rpm) - Math.abs(b.cadence - rpm))[0]
+    if (previous && label(previous) === label(gear)) continue
+    const change = previous && gear.front !== previous.front
+    guide +=
+      '<tr><th>' +
+      v +
+      '</th><td>' +
+      watts(v, 0, mass, cfg.width) +
+      '</td><td class="' +
+      (change ? 'change' : '') +
+      '">' +
+      label(gear) +
+      (change ? ' ↔' : '') +
+      '</td><td>' +
+      gear.cadence.toFixed(1) +
+      '</td></tr>'
+    previous = gear
+  }
+  $('guide').innerHTML = guide + '</tbody>'
   const kmh = cfg.view === 'kmh'
   set('tableTitle', kmh ? '各档时速' : '各档踏频')
   set(
@@ -378,42 +482,67 @@ function gear() {
       .join('') +
     '</tbody>'
 }
-function edit() {
-  for (const key of ['baseF', 'baseR', 'low', 'high', 'rings', 'cogs', 'mm']) {
+function drive(c) {
+  const rings = (c.rings === 'other' ? c.ringText : c.rings)
+    .split('/')
+    .map(Number)
+  const cogs =
+    cassettes[c.cogs] ??
+    c.cogText
+      .trim()
+      .split(/[,，\s]+/)
+      .map(Number)
+  return { rings, cogs }
+}
+const tireFields = ['rider', 'bike', 'kit', 'width', 'balance', 'low', 'high'],
+  gearFields = ['rings', 'cogs', 'mm', 'ringText', 'cogText']
+let editingTire
+function extra() {
+  show('ringField', $('rings').value === 'other')
+  show('cogField', $('cogs').value === 'other')
+}
+$('rings').onchange = $('cogs').onchange = extra
+function edit(tire) {
+  editingTire = tire
+  for (const key of [...tireFields, ...gearFields]) {
     $(key).value = cfg[key] ?? ''
-    $(key).disabled =
-      (page === 'gear') !== ['rings', 'cogs', 'mm'].includes(key)
+    $(key).disabled = tire !== tireFields.includes(key)
   }
-  show('tirePrefs', page === 'tire')
-  show('gearPrefs', page === 'gear')
-  set('prefTitle', page === 'tire' ? '胎压设置' : '传动设置')
+  extra()
+  show('tirePrefs', tire)
+  show('gearPrefs', !tire)
+  set('prefTitle', tire ? '车辆与负载' : '传动设置')
   set('err', '')
   $('prefs').showModal()
 }
-$('limitInfo').onclick =
-  $('settings').onclick =
-  $('editBase').onclick =
-  $('drive').onclick =
-    edit
+for (const id of ['editBase', 'limitInfo', 'editMass', 'gearWeight'])
+  $(id).onclick = () => edit(true)
+$('settings').onclick = $('drive').onclick = () => edit(page === 'tire')
 $('cancel').onclick = () => $('prefs').close()
 $('form').onsubmit = (e) => {
   e.preventDefault()
-  if (page === 'tire') {
-    const baseF = num('baseF'),
-      baseR = num('baseR'),
-      low = optional('low'),
-      high = optional('high')
-    const { error } = pressures([baseF, baseR], 20, 20, low, high)
+  if (editingTire) {
+    const next = Object.fromEntries(tireFields.map((k) => [k, optional(k)]))
+    const { error } = target({ ...cfg, ...next })
     if (error) return set('err', error)
-    Object.assign(cfg, { baseF, baseR, low, high })
+    const { low, high } = next
+    if (
+      [low, high].some((v) => v !== null && !inRange(v, 1, 160)) ||
+      (low ?? 0) >= (high ?? 161)
+    )
+      return set('err', '请核对上下限')
+    Object.assign(cfg, next)
   } else {
-    if (!inRange(num('mm'), 1500, 2500))
-      return set('err', '请填写 1500 至 2500 mm 的周长')
-    Object.assign(cfg, {
-      mm: num('mm'),
-      rings: $('rings').value,
-      cogs: $('cogs').value,
-    })
+    const next = Object.fromEntries(
+      gearFields.map((k) => [k, k === 'mm' ? num(k) : $(k).value]),
+    )
+    const { rings, cogs } = drive(next)
+    if (!gears(rings, cogs, next.mm, 90, 30))
+      return set(
+        'err',
+        '请检查牙盘（24–64T，大盘在前）、飞轮（7–14 片，9–55T，递增）及周长（1500–2500 mm）',
+      )
+    Object.assign(cfg, next)
   }
   save()
   render()

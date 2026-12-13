@@ -21,7 +21,7 @@ export function pressures(ref, pump, road, low, high) {
   if (!inRange(road, -30, 55) || !inRange(pump, -30, 55))
     return { error: '请确认打气和骑行气温（−30 至 55°C）' }
   if (!ref.every((n) => inRange(n, 20, 130)))
-    return { error: '请填写两轮的常用冷胎压（20 至 130 psi）' }
+    return { error: '已超出估算范围，请核对负载、胎宽和器材限制' }
   if (
     (low !== null && !inRange(low, 1, 160)) ||
     (high !== null && !inRange(high, 1, 160)) ||
@@ -33,9 +33,9 @@ export function pressures(ref, pump, road, low, high) {
   )
   const all = [...ref, ...values, ...values.map((p) => atTemp(p, pump, road))]
   if (high !== null && Math.max(...all) > high + 1e-8)
-    return { error: '预计超过器材上限，暂停建议。请核对温度与基准。' }
+    return { error: '预计超过器材上限，暂停建议。请核对温度与参数。' }
   if (low !== null && Math.min(...all) < low - 1e-8)
-    return { error: '预计低于设定下限，暂停建议。请核对温度与基准。' }
+    return { error: '预计低于设定下限，暂停建议。请核对温度与参数。' }
   return { values }
 }
 
@@ -45,7 +45,10 @@ export function gears(rings, cogs, mm, rpm, speed) {
     !inRange(rpm, 40, 150) ||
     !inRange(speed, 1, 100) ||
     !rings.length ||
-    !cogs.length ||
+    rings.length > 2 ||
+    (rings.length === 2 && rings[0] <= rings[1]) ||
+    cogs.length < 7 ||
+    cogs.length > 14 ||
     !rings.every((t) => Number.isInteger(t) && inRange(t, 24, 64)) ||
     !cogs.every(
       (t, i) =>
@@ -66,4 +69,79 @@ export function gears(rings, cogs, mm, rpm, speed) {
     .filter((g) => !g.cross)
     .sort((a, b) => Math.abs(a.cadence - rpm) - Math.abs(b.cadence - rpm))
   return { rows, best: options[0], next: options[1] }
+}
+
+// Approximate 30 kg and 70 kg wheel loads from the Berto 15% drop graph.
+// https://www.renehersecycles.com/wp-content/uploads/2015/03/BQTireDrop.pdf
+const curves = [
+  [25, 55, 141],
+  [28, 47, 117],
+  [32, 37, 94],
+  [37, 30, 71],
+]
+export function target({ rider, bike, kit, width, balance, surface, pace }) {
+  if (!inRange(rider, 35, 135) || !inRange(bike, 3, 35) || !inRange(kit, 0, 30))
+    return { error: '请检查骑手、车和装备重量' }
+  if (!inRange(width, 25, 37) || !inRange(balance, 35, 50))
+    return { error: '仅支持 25–37 mm 实测胎宽、35–50% 前轮负载' }
+  const mass = rider + bike + kit,
+    loads = [(mass * balance) / 100, (mass * (100 - balance)) / 100]
+  if (!loads.every((kg) => inRange(kg, 27, 70)))
+    return { error: '单轮载重超出图表范围（27–70 kg），请复核配重' }
+  const index = curves.findIndex((c, i) => i > 0 && width <= c[0])
+  const a = curves[index - 1],
+    b = curves[index],
+    f = (width - a[0]) / (b[0] - a[0])
+  const estimate = (kg, c) => c[1] + ((kg - 30) * (c[2] - c[1])) / 40
+  // Small Vook setup allowances. Never reduce below the load estimate on impacts.
+  const pad = Math.max(
+    surface === 'impact' ? 2 : 0,
+    (surface === 'smooth' ? 1 : 0) +
+      (pace === 'fast' ? 2 : pace === 'normal' && surface === 'road' ? 1 : 0),
+  )
+  const ref = loads.map((kg) =>
+    Math.ceil(estimate(kg, a) * (1 - f) + estimate(kg, b) * f + pad),
+  )
+  return { ref, loads, mass, pad }
+}
+export const stationURL = 'https://www.nmc.cn/rest/real/'
+export function observation(json, now = Date.now()) {
+  const time =
+    Date.parse(json.publish_time?.replace(' ', 'T') + ':00+08:00') / 1000
+  const data = {
+    temperature_2m: json.weather?.temperature,
+    time,
+    source: '中央气象台',
+  }
+  if (
+    json.station?.province !== '上海市' ||
+    !['上海', '徐家汇'].includes(json.station?.city) ||
+    !fresh(data, now)
+  )
+    throw Error('无有效实况')
+  return data
+}
+export function watts(speed, grade, mass, width) {
+  const v = speed / 3.6,
+    angle = Math.atan(grade / 100)
+  const crr =
+    width <= 25 ? 0.0048 : width <= 28 ? 0.0045 : width <= 30 ? 0.004 : 0.0037
+  return Math.max(
+    0,
+    Math.round(
+      (mass * 9.81 * v * (Math.sin(angle) + crr * Math.cos(angle)) +
+        0.5 * 0.35 * 1.225 * v ** 3) /
+        0.97,
+    ),
+  )
+}
+export function climbSpeed(power, grade, mass, width) {
+  let low = 0,
+    high = 100
+  for (let i = 0; i < 24; i++) {
+    const mid = (low + high) / 2
+    if (watts(mid, grade, mass, width) < power) low = mid
+    else high = mid
+  }
+  return Math.round(high * 10) / 10
 }

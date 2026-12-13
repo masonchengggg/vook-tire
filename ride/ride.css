@@ -528,3 +528,198 @@ select {
     font-size: 9.6vw;
   }
 }
+
+:root {
+  --paper: #f4f2ef;
+  --ink: #1d212b;
+  --muted: #60636c;
+  --line: #e4e0dc;
+  --wash: #f3f1ef;
+  --orange: #e5b499;
+  --accent: #884724;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #101216;
+    --card: #1c1f26;
+    --ink: #f7f5f2;
+    --muted: #c0c2ca;
+    --line: #373b44;
+    --wash: #2a2d34;
+    --accent: #f4c0a3;
+  }
+}
+header {
+  height: 64px;
+}
+.brand svg {
+  color: var(--accent);
+}
+#tire .hero {
+  overflow: hidden;
+  --gutter: 18px;
+  padding: 0 var(--gutter);
+}
+.photo {
+  margin: 0 calc(-1 * var(--gutter));
+  aspect-ratio: 1.55;
+  position: relative;
+  background: #272b34;
+}
+.photo img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 56%;
+  inset: 0;
+}
+.split {
+  margin-top: 0;
+  margin-bottom: 14px;
+}
+.split strong {
+  font-weight: 680;
+  letter-spacing: -0.045em;
+}
+.summary {
+  font-size: 14px;
+}
+#limitInfo {
+  font-size: 13px;
+  margin: 2px 0 -7px;
+}
+#profile {
+  margin-top: 2px;
+}
+.switch {
+  border-radius: 12px;
+}
+#surface,
+#pace {
+  padding: 0 6px;
+}
+nav {
+  bottom: 0;
+  border-radius: 0;
+  width: 100%;
+  padding: 7px max(16px, calc(50vw - 210px))
+    calc(7px + env(safe-area-inset-bottom));
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  box-shadow: none;
+}
+nav button {
+  border-radius: 14px;
+  min-height: 44px;
+}
+nav [aria-current='page'] {
+  background: var(--wash);
+  color: var(--accent);
+}
+body {
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+}
+#guide td,
+#guide th {
+  width: auto;
+  font-size: 15px;
+}
+#guide .change {
+  color: var(--accent);
+}
+#guide {
+  font-variant-numeric: tabular-nums;
+}
+#scenarios {
+  line-height: 1.8;
+}
+#gearPrefs input[type='text'] {
+  font-size: 16px;
+}
+#loadInfo {
+  font-variant-numeric: tabular-nums;
+}
+#gear .hero {
+  background: linear-gradient(130deg, #20232a, #343947);
+  color: #fff;
+}
+#gear .hero :is(strong, small, #choice, #cass div) {
+  color: #fff;
+}
+#gear .hero :is(#cass .hot, #choice b, #drive) {
+  color: #f3c1a8;
+}
+#gear .hero #cass div:not(.hot) i {
+  background: #626977;
+}
+#gear .summary {
+  border-color: #ffffff30;
+}
+#settings {
+  border: 1px solid var(--line);
+}
+#choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+#choice strong {
+  grid-column: span 2;
+}
+#choice span b {
+  display: block;
+  font-size: 19px;
+}
+#choice span {
+  font-size: 14px;
+}
+#choice span + span {
+  border-left: 1px solid #ffffff36;
+}
+#limitInfo,
+.foot {
+  flex-wrap: wrap;
+}
+@media (max-width: 365px) {
+  #tire .hero {
+    --gutter: 12px;
+  }
+  .grid {
+    gap: 9px;
+  }
+  #gear .eyebrow h1 {
+    font-size: 16px;
+  }
+}
+#analysisPanel details {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+#analysisPanel summary {
+  font-weight: 550;
+  font-size: 15px;
+}
+#power {
+  color: var(--muted);
+  font-size: 15px;
+}
+#power b {
+  color: var(--accent);
+}
+dialog label {
+  margin-top: 8px;
+}
+dialog .grid {
+  margin-top: 3px;
+}
+#profile {
+  padding-top: 8px;
+}
+#scenarios {
+  white-space: pre-line;
+}
+#guide td {
+  width: auto;
+}
