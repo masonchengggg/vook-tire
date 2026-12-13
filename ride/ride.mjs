@@ -566,6 +566,14 @@ const tireFields = [
     'high',
   ],
   gearFields = ['rings', 'cogs', 'mm', 'ringText', 'cogText']
+const photo = document.querySelector('.photo img')
+photo.onerror = () => {
+  photo.parentElement.hidden = true
+}
+photo.onload = () => {
+  photo.parentElement.hidden = false
+}
+if (photo.complete && !photo.naturalWidth) photo.parentElement.hidden = true
 let editingTire
 function extra() {
   show('ringField', $('rings').value === 'other')
@@ -574,6 +582,10 @@ function extra() {
 $('rings').onchange = $('cogs').onchange = extra
 function edit(tire) {
   editingTire = tire
+  if (tire && photo.parentElement.hidden && navigator.onLine) {
+    photo.parentElement.hidden = false
+    photo.src = photo.getAttribute('src')
+  }
   for (const key of [...tireFields, ...gearFields]) {
     $(key).value = cfg[key] ?? ''
     $(key).disabled = tire !== tireFields.includes(key)
@@ -722,12 +734,12 @@ if ('serviceWorker' in navigator) {
       set('offline', '新版已就绪 · 点此刷新')
       $('offline').href = './'
     })
-  set('offline', 'SL8 Lab · v7 · 检查更新')
+  set('offline', 'SL8 Lab · v8 · 检查更新')
   navigator.serviceWorker
     .register('./sw.js', { scope: './', updateViaCache: 'none' })
     .then(() => navigator.serviceWorker.ready)
     .then(() => {
-      if (!changed) set('offline', 'SL8 Lab · v7 · 已缓存，可离线计算')
+      if (!changed) set('offline', 'SL8 Lab · v8 · 已缓存，可离线计算')
     })
-    .catch(() => set('offline', 'SL8 Lab · v7 · 未能缓存，点击重试'))
-} else set('offline', 'SL8 Lab · v7 · 在线版')
+    .catch(() => set('offline', 'SL8 Lab · v8 · 未能缓存，点击重试'))
+} else set('offline', 'SL8 Lab · v8 · 在线版')

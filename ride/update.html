@@ -62,9 +62,9 @@
           if (
             navigator.serviceWorker.controller &&
             response.ok &&
-            (await response.text()).includes('SL8 Lab · v7')
+            (await response.text()).includes('SL8 Lab · v8')
           ) {
-            statusLine.textContent = 'v7 已就绪。返回应用即可查看新版胎压估算。'
+            statusLine.textContent = 'v8 已就绪。返回应用即可查看新版胎压估算。'
             return
           }
           await new Promise((resolve) => setTimeout(resolve, 500))
@@ -75,7 +75,7 @@
       Promise.race([check(), timeout]).catch(
         () =>
           (statusLine.textContent =
-            '暂时无法确认 v7 已就绪。请检查网络后重试。'),
+            '暂时无法确认 v8 已就绪。请检查网络后重试。'),
       )
     </script>
   </body>
