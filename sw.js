@@ -1,10 +1,12 @@
 // 公路车胎压计算器 — Service Worker
-const CACHE_NAME = 'vook-tire-v3';
+const CACHE_NAME = 'vook-tire-v4';
 const ASSETS = [
     './',
     './index.html',
-    './manifest.json',
-    './icon-512.png',
+    './manifest.json?v=20261217',
+    './apple-touch-icon.png',
+    './icon-192.png?v=20261217',
+    './icon-512.png?v=20261217',
     './tailwind.css',
     'https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js'
 ];
@@ -22,7 +24,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
     e.waitUntil(
         caches.keys().then(keys =>
-            Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+            Promise.all(keys.filter(k => k.startsWith('vook-tire-v') && k !== CACHE_NAME).map(k => caches.delete(k)))
         ).then(() => self.clients.claim())
     );
 });

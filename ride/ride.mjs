@@ -775,12 +775,12 @@ if ('serviceWorker' in navigator) {
       set('offline', '新版已就绪 · 点此刷新')
       $('offline').href = './'
     })
-  set('offline', 'SL8 Lab · v10 · 检查更新')
+  set('offline', 'SL8 Lab · v11 · 检查更新')
   navigator.serviceWorker
     .register('./sw.js', { scope: './', updateViaCache: 'none' })
     .then(() => navigator.serviceWorker.ready)
     .then(() => {
-      if (!changed) set('offline', 'SL8 Lab · v10 · 已缓存，可离线计算')
+      if (!changed) set('offline', 'SL8 Lab · v11 · 已缓存，可离线计算')
     })
-    .catch(() => set('offline', 'SL8 Lab · v10 · 未能缓存，点击重试'))
-} else set('offline', 'SL8 Lab · v10 · 在线版')
+    .catch(() => set('offline', 'SL8 Lab · v11 · 未能缓存，点击重试'))
+} else set('offline', 'SL8 Lab · v11 · 在线版')
